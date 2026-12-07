@@ -1,5 +1,6 @@
 """Comando único da skill: deixa o ambiente pronto sozinho e roda a etapa pedida.
 
+  python3 ad.py iniciar
   python3 ad.py preparar <caso> [--antes A.jpg B.jpg --depois C.jpg D.jpg] [--musica M.m4a] [--durante F.jpg] [--logo L.png]
   python3 ad.py musica   <caso> [arquivo] [--app]
   python3 ad.py plano    <caso> --estilo foco --areas olheira,queixo [...]
@@ -108,7 +109,7 @@ def instalar(pacotes):
             continue
         for tentativa in range(2):
             r = subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
-                                "--no-warn-script-location", "--no-deps", "--upgrade", "--target", str(LIBS)] + leva,
+                                "--retries", "2", "--no-warn-script-location", "--no-deps", "--upgrade", "--target", str(LIBS)] + leva,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             if r.returncode == 0:
                 break
@@ -147,9 +148,7 @@ def preparar_ambiente(avisar=True):
     if not python:
         if os.name == "nt":
             sys.exit("Falta instalar a skill neste computador: rode scripts/instalar.ps1.\n" + motivo)
-        sys.exit("Não consegui instalar as bibliotecas do vídeo.\n" + motivo +
-                 "\nNo Claude, confira em Configurações > Recursos se 'Execução de código' e o acesso à rede para "
-                 "pacotes estão ligados (contas de equipe podem ter isso bloqueado pelo administrador).")
+        sys.exit("SEM REDE: não consegui baixar o que o vídeo precisa. Siga \"Sem rede\", na SKILL.md.\n" + motivo)
 
     exe = ffmpeg_do_sistema() or ffmpeg_das_libs(python, libs)
     if not exe:
@@ -209,8 +208,12 @@ def main():
     etapa, resto = sys.argv[1], sys.argv[2:]
     if etapa == "diagnostico":
         return diagnostico()
+    if etapa == "iniciar":
+        preparar_ambiente()
+        print("PRONTO")
+        return 0
     if etapa not in ETAPAS:
-        sys.exit("Etapa desconhecida: %s. Use: %s, diagnostico" % (etapa, ", ".join(ETAPAS)))
+        sys.exit("Etapa desconhecida: %s. Use: iniciar, %s, diagnostico" % (etapa, ", ".join(ETAPAS)))
     python, libs, exe = preparar_ambiente()
     script, extra = ETAPAS[etapa]
     return subprocess.run([python, str(AQUI / script)] + resto + extra, env=dict(ambiente_de(libs), AD_FFMPEG=exe)).returncode

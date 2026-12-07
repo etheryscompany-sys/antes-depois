@@ -2,7 +2,7 @@
 name: antes-depois
 description: Cria vídeo vertical de antes e depois de harmonização facial (Reels, TikTok) em 8 estilos, com fotos ou vídeos. Use sempre que pedirem antes e depois ou vídeo do resultado de uma paciente.
 metadata:
-  version: "24"
+  version: "25"
 ---
 
 # Antes e depois
@@ -30,8 +30,27 @@ python3 "<pasta desta skill>/scripts/ad.py" <etapa> <caso> [opções]
 - **`<caso>`** é a pasta da paciente. No celular ou no site, use `~/antes-depois/<nome-curto>`: ela é criada e as fotos são copiadas para lá. No computador, use a pasta onde as fotos já estão; o que é gerado fica em `_CLAUDE/` dentro dela, e as fotos nunca são movidas nem alteradas.
 - **No Windows**, use `python` no lugar de `python3`. Sem Python instalado, avise que falta instalar e, com o "sim", rode `powershell -ExecutionPolicy Bypass -File "<pasta desta skill>/scripts/instalar.ps1"`; daí em diante o Python é `~/.antes-depois/venv/Scripts/python.exe`.
 - **Se a saída disser CONTINUA, ou se o comando for cortado por tempo**, rode o mesmo comando de novo até terminar. Servidores limitam o tempo de cada comando, e tanto a instalação quanto o vídeo retomam de onde pararam.
-- **Se falhar**, rode a etapa `diagnostico`, que diz o que está faltando.
-- **Se você não consegue rodar comandos nesta conversa**, peça para a pessoa ligar "Execução de código e criação de arquivos" nas configurações do Claude (no app: foto de perfil, Recursos) e abrir uma conversa nova.
+- **Se a saída disser SEM REDE**, siga "Sem rede", logo abaixo.
+- **Se falhar por outro motivo**, rode a etapa `diagnostico`, que diz o que está faltando.
+
+### Começo da conversa (celular e site)
+
+Antes de qualquer pergunta, diga numa linha que vai preparar tudo e rode `iniciar` (sem `<caso>`). Ele baixa o que o vídeo precisa, para a pessoa não descobrir no meio que falta uma permissão. Deu **PRONTO**, siga sem comentar.
+
+### Sem rede
+
+O Claude da pessoa está impedido de baixar o que o vídeo precisa. Não peça fotos ainda: guie até liberar, com o passo a passo abaixo e a pergunta **"Conseguiu ligar?"** (seleção: *Já liguei*, *Não achei*).
+
+> Antes de começar, falta liberar uma permissão no seu Claude. É só uma vez:
+>
+> **1.** Abra https://claude.ai/settings/capabilities
+> **2.** Ligue **Permitir saída de rede**
+> **3.** Volte aqui
+
+- ***Já liguei:*** rode `iniciar` de novo. Se continuar sem rede, peça para abrir uma conversa nova e escrever `/antes-depois`: a permissão pode só valer ali.
+- ***Não achei:*** peça um print da tela e diga onde tocar. No aplicativo, o caminho é a foto de perfil e depois Funcionalidades (ou Recursos); se a opção não existir ali, é abrir o link pelo navegador. Em conta de empresa, só o administrador libera.
+
+Se você nem consegue rodar comandos nesta conversa, o passo a passo é o mesmo, mas a opção é **Execução de código e criação de arquivos** (ou **Criar e editar arquivos**), e depois ela abre uma conversa nova.
 
 ## 1. Entender o pedido
 
