@@ -27,7 +27,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from comum import (FONTES, FPS, H, NUVEM, W, ZONAS, entregar, ffmpeg, fonte, gravar_json, ler_json,
+from comum import (FONTES, FPS, H, NUVEM, W, ZONAS, entregar, entrelinha, ffmpeg, fonte, gravar_json, ler_json,
                    pasta_trabalho, proxima_versao, utf8)
 
 SS = 2  # desenho em 2x e redução: traço e texto suaves
@@ -172,15 +172,37 @@ def sprite_realce(linhas, papel, cx, topo):
     return prgb, a, int(round(cx - w / 2)), int(round(topo - deslocado))
 
 
-def sprite(linhas, papel, forte=False):
-    """Bloco de texto com sombra, pronto em 1x: (rgb pré-multiplicado, alpha, folga)."""
-    chave = (tuple(linhas), papel, forte)
+COR_SOMBRA = np.array([34, 25, 20], np.float32) / 255  # marrom bem escuro: some na pele e na parede melhor que o preto
+
+
+def sombra_das_letras(a, nivel):
+    """Sombra leve e rente às letras, um pouco mais presente quando o fundo é claro (0 = escuro, 1 = parede
+    branca). Nunca vira mancha em volta do texto (dono, 07/12): quem segura a leitura é o peso da letra."""
+    return np.clip(cv2.GaussianBlur(np.roll(a, 1, axis=0), (0, 0), 2.2) * (0.16 + 0.29 * nivel), 0, 1)
+
+
+def nivel_do_fundo(img, linhas, papel, cx, topo):
+    """Quanto o fundo atrás do texto é claro (0 a 1): diz a força da sombra."""
+    f = fonte(papel)
+    larg = max([f.getlength(l) for l in linhas] + [1])
+    x0, x1 = int(max(0, cx - larg / 2)), int(min(W, cx + larg / 2))
+    y0, y1 = int(max(0, topo)), int(min(H, topo + entrelinha(papel) * len(linhas)))
+    if x1 <= x0 or y1 <= y0:
+        return 0.5
+    claro = float(np.percentile(cv2.cvtColor(img[y0:y1, x0:x1], cv2.COLOR_RGB2GRAY), 80))
+    return round(min(max((claro - 80) / 110, 0.0), 1.0), 2)
+
+
+def sprite(linhas, papel, forte=False, nivel=None):
+    """Bloco de texto com sombra, pronto em 1x: (rgb pré-multiplicado, alpha, folga). Com 'nivel', a sombra
+    é a que o fundo pede (sombra_das_letras)."""
+    chave = (tuple(linhas), papel, forte, nivel)
     if chave in _SPRITES:
         return _SPRITES[chave]
     f = fonte(papel, SS)
-    passo = FONTES[papel][1] * SS * 1.15
+    passo = entrelinha(papel) * SS
     larg = max([f.getbbox(l)[2] for l in linhas if l] + [1])
-    folga = 24 * SS
+    folga = (24 if nivel is None else 44) * SS
     w, h = int(larg + 2 * folga), int(passo * len(linhas) + 2 * folga)
     sombra, claro = Image.new("L", (w, h), 0), Image.new("L", (w, h), 0)
     ds, dc = ImageDraw.Draw(sombra), ImageDraw.Draw(claro)
@@ -188,8 +210,13 @@ def sprite(linhas, papel, forte=False):
         y = folga + i * passo
         ds.text((w / 2, y + SS), l, font=f, fill=255, anchor="ma")
         dc.text((w / 2, y), l, font=f, fill=255, anchor="ma")
-    sombra = sombra.filter(ImageFilter.GaussianBlur((10 if forte else 6) * SS / 2))
     w1, h1 = w // SS, h // SS
+    if nivel is not None:
+        ca = np.asarray(claro.resize((w1, h1), Image.LANCZOS), np.float32) / 255
+        sa = sombra_das_letras(ca, nivel)
+        _SPRITES[chave] = (ca[..., None] + COR_SOMBRA * (sa * (1 - ca))[..., None], ca + sa * (1 - ca), folga // SS)
+        return _SPRITES[chave]
+    sombra = sombra.filter(ImageFilter.GaussianBlur((10 if forte else 6) * SS / 2))
     sa = np.asarray(sombra.resize((w1, h1), Image.LANCZOS), np.float32) / 255 * (0.55 if forte else 0.35)
     ca = np.asarray(claro.resize((w1, h1), Image.LANCZOS), np.float32) / 255
     a = ca + sa * (1 - ca)
@@ -250,17 +277,17 @@ def sprite_caixa(linhas, papel):
     return _SPRITES[chave]
 
 
-def sprite_brilho(linhas, papel):
+def sprite_brilho(linhas, papel, nivel=0.0):
     """Frase solta com o ✨ desenhado (estilo foco): branca, com uma sombra pequena e macia logo atrás
     (2 px para baixo, desfoque curto), sem caixa. (rgb pré-multiplicado, alpha, folga)."""
-    chave = ("brilho", tuple(linhas), papel)
+    chave = ("brilho", tuple(linhas), papel, nivel)
     if chave in _SPRITES:
         return _SPRITES[chave]
     f = fonte(papel, SS)
     tam = FONTES[papel][1] * SS
     le = 0.95 * tam
     medir = lambda l: sum(f.getlength(p) for p in l.split(ESTRELA)) + le * l.count(ESTRELA)
-    passo, folga = tam * 1.08, 24 * SS
+    passo, folga = tam * 1.08, 44 * SS
     w = int(max(medir(l) for l in linhas) + 2 * folga)
     h = int(passo * len(linhas) + 2 * folga)
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -278,10 +305,9 @@ def sprite_brilho(linhas, papel):
                 x += f.getlength(parte)
     arr = np.asarray(img.reduce(SS), np.float32) / 255
     a = arr[..., 3].copy()
-    s = cv2.GaussianBlur(np.roll(a, 2, axis=0), (0, 0), 2.6)
-    s = np.clip(s * 0.6, 0, 1)
+    s = sombra_das_letras(a, nivel)
     A = a + s * (1 - a)
-    _SPRITES[chave] = (arr[..., :3] * a[..., None], A, folga // SS)
+    _SPRITES[chave] = (arr[..., :3] * a[..., None] + COR_SOMBRA * (s * (1 - a))[..., None], A, folga // SS)
     return _SPRITES[chave]
 
 
@@ -301,16 +327,25 @@ def colar(prgb, alpha, spr, cx, topo, opac=1.0, alinhar="centro"):
 
 
 def quebrar(frase, papel, larg_max):
+    """Quebra a frase no menor número de linhas, com larguras parecidas (nunca uma palavra sozinha no fim)."""
     f = fonte(papel)
-    linhas, atual = [], ""
-    for p in frase.split():
-        teste = (atual + " " + p).strip()
-        if f.getbbox(teste)[2] <= larg_max or not atual:
-            atual = teste
-        else:
-            linhas.append(atual)
-            atual = p
-    return linhas + ([atual] if atual else [])
+
+    def guloso(lim):
+        linhas, atual = [], ""
+        for p in frase.split():
+            teste = (atual + " " + p).strip()
+            if f.getbbox(teste)[2] <= lim or not atual:
+                atual = teste
+            else:
+                linhas.append(atual)
+                atual = p
+        return linhas + ([atual] if atual else [])
+    n = len(guloso(larg_max))
+    lo, hi = larg_max * 0.3, larg_max
+    for _ in range(16):
+        meio = (lo + hi) / 2
+        lo, hi = (lo, meio) if len(guloso(meio)) <= n else (meio, hi)
+    return guloso(hi)
 
 
 # ---------- câmera e quadro base ----------
@@ -352,7 +387,7 @@ class Base:
 
     def __init__(self, trab, estado):
         self.trab, self.caso, self.estado = trab, trab.parent, estado
-        self.piramide, self.cap, self.pos = {}, {}, {}
+        self.piramide, self.cap, self.pos, self.niveis = {}, {}, {}, {}
 
     def info(self, ang, est):
         if ang == "durante":  # foto do dia do procedimento (estilo rapido)
@@ -577,14 +612,7 @@ class Base:
 
 
 def fundo_claro(img, an):
-    larg = max(fonte("anotacao").getbbox(l)[2] for l in an["texto"])
-    alt = FONTES["anotacao"][1] * 1.15 * len(an["texto"])
-    cx, topo = an["texto_centro_topo"]
-    x0, x1 = int(max(0, cx - larg / 2)), int(min(W, cx + larg / 2))
-    y0, y1 = int(max(0, topo)), int(min(H, topo + alt))
-    if x1 <= x0 or y1 <= y0:
-        return False
-    return float(cv2.cvtColor(img[y0:y1, x0:x1], cv2.COLOR_RGB2GRAY).mean()) > 165
+    return nivel_do_fundo(img, an["texto"], "anotacao", *an["texto_centro_topo"])
 
 
 # ---------- estilo "anotacoes" ----------
@@ -633,7 +661,7 @@ def desenhar_anotacoes(plano, chave, claros):
     prgb = arr[..., :3] * alpha[..., None]
     for an, claro in textos:
         cx, topo = an["texto_centro_topo"]
-        colar(prgb, alpha, sprite(an["texto"], "anotacao", claro), cx, topo)
+        colar(prgb, alpha, sprite(an["texto"], "anotacao", nivel=claro), cx, topo)
     return prgb, alpha
 
 
@@ -745,6 +773,9 @@ def aplicar_mapa(frame, plano, t, cache):
     clamp = lambda x: max(0.0, min(1.0, x))
     saida = clamp((r["fim"] - t) / 0.3)                       # some com fade nos últimos 0,3 s
     pulso = 0.5 + 0.5 * math.sin(2 * math.pi * (t - a) / plano.get("pulso", 1.2))
+    dose = r.get("dose")
+    if dose and ("nivel", i) not in cache:  # antes de pintar a área: o fundo de verdade atrás da dose
+        cache[("nivel", i)] = nivel_do_fundo(frame, [dose["texto"]], "dose", *dose["texto_centro_topo"])
     caixa, mask, vet = preparar_regiao(r, i, cache)
     x0, y0 = caixa[0], caixa[1]
     if mask is not None:  # vermelho translúcido: a pele continua aparecendo
@@ -752,7 +783,6 @@ def aplicar_mapa(frame, plano, t, cache):
         cor = np.array(COR_AREA, np.float32) / 255
         misturar(frame, x0, y0, cor * mask[..., None], mask, op)
     f_cont = clamp((t - a - 0.1) / 0.7) if r["contornos"] else 0.0
-    dose = r.get("dose")
     f_conn = clamp((t - a - 1.0) / 0.3) if dose else 0.0
     ponto = bool(dose) and t >= a + 1.0
     if r["contornos"] or ponto:
@@ -763,7 +793,7 @@ def aplicar_mapa(frame, plano, t, cache):
     if dose:
         letras = min(len(dose["texto"]), int(max(0.0, (t - dose["digitar_em"]) * CPS)))
         if letras:
-            rgb, al, folga = sprite([dose["texto"][:letras]], "dose", dose.get("forte", False))
+            rgb, al, folga = sprite([dose["texto"][:letras]], "dose", nivel=cache[("nivel", i)])
             cx, topo = dose["texto_centro_topo"]
             esquerda = cx - fonte("dose").getbbox(dose["texto"])[2] / 2  # cresce para a direita sem "andar"
             misturar(frame, int(round(esquerda - folga)), int(round(topo - folga)), rgb, al, saida)
@@ -830,29 +860,42 @@ def letreiros_em(plano, t):
     return tuple(out)
 
 
-def textos_fixos_frame(plano, t, frame):
+def textos_fixos_frame(plano, t, frame, base):
     """Abertura, letreiros, tempo entre as fotos e @ final, direto no quadro."""
     e = plano["eventos"]
 
-    def por(linhas, papel, cx, topo, op=1.0, forte=False, caixa=False, com_brilho=False):
-        rgb, al, folga = (sprite_caixa(linhas, papel) if caixa else sprite_brilho(linhas, papel) if com_brilho
-                          else sprite(linhas, papel, forte))
+    def nivel(linhas, papel, cx, topo, ini, fim):
+        """A força da sombra, medida uma vez por texto, sempre no mesmo instante (não pisca nem muda de
+        uma parte do vídeo para a outra)."""
+        chave = (tuple(linhas), papel, round(topo), round(ini, 2))
+        if chave not in base.niveis:
+            base.niveis[chave] = nivel_do_fundo(base.quadro(plano["segmentos"], ini + 0.35 * (fim - ini)), linhas, papel, cx, topo)
+        return base.niveis[chave]
+
+    def por(linhas, papel, cx, topo, quando, op=1.0, l={}):
+        if l.get("caixa"):
+            rgb, al, folga = sprite_caixa(linhas, papel)
+        elif l.get("realce"):  # doses: a sombra própria já foi posta
+            rgb, al, folga = sprite(linhas, papel, l.get("forte", False))
+        else:
+            n = nivel(linhas, papel, cx, topo, *quando)
+            rgb, al, folga = (sprite_brilho if l.get("brilho") else lambda a_, b_, c_: sprite(a_, b_, nivel=c_))(linhas, papel, n)
         h, w = al.shape
         misturar(frame, int(round(cx - w / 2)), int(round(topo - folga)), rgb, al, op)
     if plano.get("abertura") and e.get("abertura") and e["abertura"][0] <= t < e["abertura"][1]:
         linhas = quebrar(plano["abertura"], "abertura", W * 0.84)
-        por(linhas, "abertura", W / 2, H * 0.74 - FONTES["abertura"][1] * 1.15 * len(linhas) / 2)
+        por(linhas, "abertura", W / 2, H * 0.745 - entrelinha("abertura") * len(linhas) / 2, e["abertura"])
     for i, op in letreiros_em(plano, t):
         l = plano["letreiros"][i]
         if l.get("realce"):  # sombra escura que acompanha as letras: o texto lê bem em pele clara
             prgb, al, x0, y0 = sprite_realce(l["linhas"], l["papel"], l["centro_topo"][0], l["centro_topo"][1])
             misturar(frame, x0, y0, prgb, al, op * l["realce"])
-        por(l["linhas"], l["papel"], l["centro_topo"][0], l["centro_topo"][1], op, l.get("forte", False), l.get("caixa", False),
-            l.get("brilho", False))
+        por(l["linhas"], l["papel"], l["centro_topo"][0], l["centro_topo"][1], (l["ini"], l["fim"]), op, l)
     if plano.get("tempo_texto") and e.get("primeira_fusao", 1e9) <= t < e.get("primeiro_corte", e["fim"]):
-        por([plano["tempo_texto"]], "tempo", W / 2, H * 0.115)
+        por([plano["tempo_texto"]], "tempo", W / 2, H * 0.115, (e["primeira_fusao"], e.get("primeiro_corte", e["fim"])))
     if plano.get("final") and t >= e["fim"] - 2.0:
-        por([plano["final"]], "final", W / 2, plano.get("final_topo", H * 0.72), min(1.0, (t - (e["fim"] - 2.0)) / 0.5))
+        por([plano["final"]], "final", W / 2, plano.get("final_topo", H * 0.72), (e["fim"] - 2.0, e["fim"]),
+            min(1.0, (t - (e["fim"] - 2.0)) / 0.5))
 
 
 def chave_fixos(plano, t):
@@ -926,7 +969,7 @@ def quadro_final(base, plano, t, claros, cache):
         prgb, al = cache["anot_v"]
         if al.any():
             frame = compor(frame, prgb, al)
-    textos_fixos_frame(plano, t, frame)
+    textos_fixos_frame(plano, t, frame, base)
     cache["q_k"], cache["q_v"] = chave, frame
     return frame
 

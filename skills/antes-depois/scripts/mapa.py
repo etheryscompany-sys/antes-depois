@@ -219,7 +219,7 @@ def montar(estado, a, cfg):
         linhas = quebrar_txt(texto, "gancho", W * 0.84)
         larg, alt = caixa_texto(linhas, "gancho")
         fe = [(*na_tela(b[0], cam), *na_tela(b[1], cam)) for b in feicoes_base]
-        pos, caixa, _ = posicionar(np.array([W / 2, H * 0.17 + alt / 2]), larg, alt, [], fe, np.zeros((0, 2)), 320)
+        pos, caixa, *_ = posicionar(np.array([W / 2, H * 0.17 + alt / 2]), larg, alt, [], fe, np.zeros((0, 2)), 320)
         letreiros.append({"linhas": linhas, "papel": "gancho", "ini": r2(ini), "fim": r2(fim), "centro_topo": pos})
 
     gancho = a.gancho or (f"Drª, eu fiz {a.procedimento_nome} e não vi diferença..." if a.procedimento_nome
@@ -253,7 +253,7 @@ def montar(estado, a, cfg):
             alvo = conn_fim + d * (alt / 2 + 16 if abs(d[1]) > 0.5 else larg / 2 + 16)
             fe = [(*na_tela(b[0], cam), *na_tela(b[1], cam)) for b in feicoes_base]
             linhas_pts = np.array([q for c in reg["contornos"] for q in c["pontos"]] + [q for v in reg["vetores"] for q in v]).reshape(-1, 2)
-            pos, caixa, dist = posicionar(alvo, larg, alt, [], fe, linhas_pts, 360)
+            pos, caixa, *_ = posicionar(alvo, larg, alt, [], fe, linhas_pts, 360)
             bx = np.array([np.clip(dp[0], caixa[0], caixa[2]), np.clip(dp[1], caixa[1], caixa[3])])
             v = bx - dp
             n = np.linalg.norm(v)
@@ -323,16 +323,8 @@ def montar(estado, a, cfg):
 
 
 def quebrar_txt(frase, papel, larg_max):
-    f = fonte(papel)
-    linhas, atual = [], ""
-    for p in frase.split():
-        teste = (atual + " " + p).strip()
-        if f.getbbox(teste)[2] <= larg_max or not atual:
-            atual = teste
-        else:
-            linhas.append(atual)
-            atual = p
-    return linhas + ([atual] if atual else [])
+    from render import quebrar
+    return quebrar(frase, papel, larg_max)
 
 
 def plano_teste(plano):

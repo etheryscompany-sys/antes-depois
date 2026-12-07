@@ -185,7 +185,7 @@ def montar_base(estado, a, cfg, corte_alvo=None):
         for r_ in rr:
             s_ = s0 * r_
             cx = float(np.clip(ov[:, 0].mean(), x0 + W / (2 * s_), x1 - W / (2 * s_)))
-            cy = float(np.clip(ov[:, 1].mean() + 0.05 * alt, y0 + H / (2 * s_), y1 - H / (2 * s_)))
+            cy = float(np.clip(ov[:, 1].mean() + 0.08 * alt, y0 + H / (2 * s_), y1 - H / (2 * s_)))
             out.append([round(cx, 1), round(cy, 1), round(s_, 4)])
         return out
 
@@ -210,7 +210,7 @@ def montar_base(estado, a, cfg, corte_alvo=None):
             t_doses = max(2.4, apos(limite - 0.5, limite, limite))
     # entrada: aproxima até o quadro das doses (modelo: +23%), sem o rosto passar de 55% da altura (as doses
     # das têmporas e do queixo precisam de espaço)
-    cam_ini, cam_doses = cameras(P, A, "antes", 0.29, [1.0, 1.24], 0.55)
+    cam_ini, cam_doses = cameras(P, A, "antes", 0.36, [1.0, 1.24], 0.55)
     info = estado["angulos"][A]["antes"]
     if info.get("tipo") == "video":  # ao vivo, terminando no quadro em que o rosto foi medido
         fim_src = info["quadro_usado"] / info["fps"]
@@ -285,13 +285,13 @@ def montar_base(estado, a, cfg, corte_alvo=None):
     # 3) depois de frente: aproxima e recua devagar; 4) o outro ângulo: o antes aproxima, o depois recua
     #    e volta; 5) close final no depois. Durações da referência (5,4 s, 2,9 s, 5 s, 2,5 s).
     fim_dep = forte(corte + 4.6, corte + 6.2, corte + 5.4)
-    cena(A, "depois", corte, fim_dep, 0.34, [1.0, 1.18], 0.6, "sai")  # aproxima devagar e assenta
+    cena(A, "depois", corte, fim_dep, 0.40, [1.0, 1.18], 0.6, "sai")  # aproxima devagar e assenta
     t = fim_dep
     for ang in outros:
         f_ant = forte(t + 2.1, t + 3.7, t + 2.9)
-        cena(ang, "antes", t, f_ant, 0.33, [1.0, 1.2], 0.6)  # aproxima
+        cena(ang, "antes", t, f_ant, 0.39, [1.0, 1.2], 0.6)  # aproxima
         f_dep = forte(f_ant + 4.2, f_ant + 5.8, f_ant + 5.0)
-        cena(ang, "depois", f_ant, f_dep, 0.33, [1.18, 1.0], 0.6)  # recua: o resultado vai se mostrando inteiro
+        cena(ang, "depois", f_ant, f_dep, 0.39, [1.18, 1.0], 0.6)  # recua: o resultado vai se mostrando inteiro
         t = f_dep
     PD = pontos(A, "depois")
     c1, c2 = cameras(PD, A, "depois", 0.52, [1.0, 1.05], 0.72)  # close final: o rosto em ~54% da altura

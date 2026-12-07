@@ -2,7 +2,7 @@
 name: antes-depois
 description: Cria vídeo vertical de antes e depois de harmonização facial (Reels, TikTok) em 8 estilos, com fotos ou vídeos. Use sempre que pedirem antes e depois ou vídeo do resultado de uma paciente.
 metadata:
-  version: "22"
+  version: "23"
 ---
 
 # Antes e depois

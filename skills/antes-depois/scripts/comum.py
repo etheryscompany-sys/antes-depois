@@ -26,8 +26,8 @@ ABERTURA_PADRAO = "Vou te provar que é possível fazer harmonização e ficar n
 
 # Fonte única do vídeo: (peso, tamanho em px a 1080x1920).
 FONTES = {
-    "abertura": (600, 56),
-    "anotacao": (500, 42),
+    "abertura": (600, 50),
+    "anotacao": (600, 40),
     "tempo": (500, 34),
     "final": (600, 48),
     "gancho": (600, 52),   # estilo mapa: objeção e resposta
@@ -39,13 +39,21 @@ FONTES = {
     "rotulo": (500, 40),          # estilo cartao: rótulos no rosto e "detalhes na bio"
     "dose_rosto": (400, 36),      # estilo doses: a dose em cima de cada área
     "frase_foco": (500, 60),      # estilo foco: objeção entre aspas e resposta (EB Garamond)
-    "rotulo_foco": (400, 32),     # estilo foco: o que foi feito, ao lado da linha pontilhada
+    "rotulo_foco": (600, 36),     # estilo foco: o que foi feito, ao lado da linha pontilhada
     "frase_cortina": (500, 50),   # estilo cortina: as duas frases no peito (EB Garamond)
 }
 
+# Distância entre as linhas de um texto (× o tamanho da letra).
+ENTRELINHA = {"abertura": 1.12, "anotacao": 1.04, "rotulo_foco": 1.06}
+
+
+def entrelinha(papel):
+    return FONTES[papel][1] * ENTRELINHA.get(papel, 1.15)
+
+
 # Zonas que a interface do Reels cobre (x0, y0, x1, y1 em fração da tela).
 ZONAS = [
-    (0.86, 0.48, 1.00, 0.86),  # botões à direita
+    (0.90, 0.48, 1.00, 0.86),  # botões à direita
     (0.00, 0.82, 1.00, 1.00),  # usuário e legenda
     (0.00, 0.00, 1.00, 0.09),  # topo
 ]

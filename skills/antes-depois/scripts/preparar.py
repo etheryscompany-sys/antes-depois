@@ -206,6 +206,52 @@ def recorte_916(rgb, pts):
     return x0, y0, cw, ch
 
 
+# Enquadramento: quanto o rosto (da testa ao queixo) ocupa da altura da tela e onde fica o queixo.
+# Medido nos vídeos-modelo e nos exemplos aprovados: foto tirada de longe é aproximada até aqui, para não
+# sobrar parede em cima da cabeça. Foto já mais de perto que isso fica como está.
+ROSTO_NA_TELA = {"frente": 0.41, "perfil": 0.43, "lado": 0.40}
+QUEIXO_NA_TELA = 0.65
+LARGURA_MINIMA = 560  # px da foto: abaixo disso a aproximação deixaria a imagem mole
+
+
+def enquadrar(rgb, pts, giro=0.0, depois=None):
+    """Retângulo 9:16 do antes (x0, y0, largura, altura). 'giro': quanto o rosto está virado, em graus.
+    'depois': os 4 cantos da foto do depois já alinhada ao antes; o recorte procura ficar dentro dela,
+    para a beirada não aparecer esticada."""
+    if pts is None:
+        return recorte_916(rgb, pts)
+    h, w = rgb.shape[:2]
+    maior = min(h, w * 16 / 9)
+    giro = abs(giro if giro is not None else 60.0)
+    ang = "frente" if giro < 15 else "perfil" if giro < 48 else "lado"
+    F = float(np.linalg.norm(pts[10, :2] - pts[152, :2]))
+    F *= 1 + 0.2 * np.clip((giro - 40) / 30, 0, 1)  # muito de lado, o detector põe a testa baixa demais
+    alvo = min(maior, max(F / ROSTO_NA_TELA[ang], LARGURA_MINIMA * 16 / 9))
+    # meio da cabeça: entre as orelhas de frente; entre o nariz e a orelha que aparece, de lado
+    orelha = max((234, 454), key=lambda i: abs(pts[i, 0] - pts[1, 0]))
+    cx = float((pts[234, 0] + pts[454, 0]) / 2 if ang == "frente" else (pts[1, 0] + pts[orelha, 0]) / 2)
+    queixo = float(pts[152, 1])
+
+    def caixa(esc, dx, dy):
+        ch = alvo * esc
+        cw = ch * 9 / 16
+        return (float(np.clip(cx - cw / 2 + dx * cw, 0, w - cw)),
+                float(np.clip(queixo - (QUEIXO_NA_TELA + dy) * ch, 0, h - ch)), cw, ch)
+
+    def fora(r):
+        x0, y0, cw, ch = r
+        tela = np.array([[x0, y0], [x0 + cw, y0], [x0 + cw, y0 + ch], [x0, y0 + ch]], np.float32)
+        return 1 - cv2.intersectConvexConvex(tela, depois.astype(np.float32))[0] / (cw * ch)
+
+    melhor = caixa(1, 0, 0)
+    if depois is None or fora(melhor) < 0.001:
+        return melhor
+    passos = (0, 0.02, -0.02, 0.04, -0.04, 0.06, -0.06)
+    opcoes = [(30 * fora(r) + 1.5 * (1 - e) + abs(dx) + abs(dy), r) for e in (1, 0.96, 0.92, 0.88)
+              for dx in passos for dy in passos for r in [caixa(e, dx, dy)]]
+    return min(opcoes, key=lambda o: o[0])[1]
+
+
 def aplicar_recorte(rgb, rec):
     x0, y0, cw, ch = rec
     M = np.array([[W / cw, 0, -x0 * W / cw], [0, H / ch, -y0 * H / ch]], dtype=np.float32)
@@ -349,9 +395,11 @@ def main():
                     avisos.append(f"{ang}: o depois está girado {rot:.0f}°; compensado")
         else:
             rd = cv2.resize(rd, (ra.shape[1], ra.shape[0]))
-        # 2) recortar os dois em 9:16 com o mesmo retângulo do antes
-        rec = recorte_916(ra, pa)
-        if rec[2] < W * 0.95:
+        # 2) recortar os dois em 9:16 com o mesmo retângulo, no enquadramento dos modelos
+        hd, wd = imgs["depois"][0].shape[:2]
+        cantos = np.array([[0, 0, 1], [wd, 0, 1], [wd, hd, 1], [0, hd, 1]], float) @ Ma.T
+        rec = enquadrar(ra, pa, ler(achados[(ang, "antes")])[3], cantos)
+        if rec[2] < W * 0.7:
             avisos.append(f"{ang}: resolução baixa ({rec[2]:.0f} px de largura útil para 1080). Tem o arquivo original?")
         qa, Mc = aplicar_recorte(ra, rec)
         qd, _ = aplicar_recorte(rd, rec)

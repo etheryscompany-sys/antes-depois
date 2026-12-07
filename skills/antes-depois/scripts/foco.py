@@ -10,7 +10,7 @@ pelo plano.py com --estilo foco. As linhas usam a mesma anatomia dos estilos con
 """
 import numpy as np
 
-from comum import FONTES, H, MARGEM_LATERAL, W, ZONAS, fonte
+from comum import FONTES, H, MARGEM_LATERAL, W, ZONAS, entrelinha, fonte
 from contorno import ORDEM, linhas_area
 from doses import deslocar_musica, escolher_virada
 from mapa import APELIDOS_MAPA, lado_frente, na_tela
@@ -51,6 +51,8 @@ def linhas_foco(area, P, lado, fx, u, frontal):
         fim_ = P[d_, :2] + np.array([0.0, -0.1 * u])  # meio da bochecha
         out.append({"pontos": [list(map(float, q)) for q in (ini, meio, fim_)], "fechado": False, "suave": True})
     return out
+
+ROSTO = 0.40  # quanto o rosto ocupa da altura da tela no quadro inteiro (sem parede sobrando em cima)
 
 
 def ler_rotulos(texto):
@@ -146,7 +148,7 @@ def montar_base(estado, a, cfg, corte_alvo=None):
         alt = float(np.linalg.norm(Pp[10, :2] - Pp[152, :2])) * 1.12
         s0 = max(s_min, alvo * H / max(alt, 1))
         s = min(s0 * mais, max(0.62 * H / max(alt, 1), s0 * 1.06))
-        c = np.array(centro, float) if centro is not None else Pp[OVAL, :2].mean(0) + [0.0, 0.06 * alt]
+        c = np.array(centro, float) if centro is not None else Pp[OVAL, :2].mean(0) + [0.0, 0.15 * alt]
         cx = float(np.clip(c[0], x0 + W / (2 * s), x1 - W / (2 * s)))
         cy = float(np.clip(c[1], y0 + H / (2 * s), y1 - H / (2 * s)))
         return [round(cx, 1), round(cy, 1), round(s, 4)]
@@ -160,10 +162,10 @@ def montar_base(estado, a, cfg, corte_alvo=None):
         seg.append(item)
 
     # ---------- 1) a objeção sobre o antes desfocado ----------
-    abre0 = camera(A, "antes", 0.33)
-    abre1 = camera(A, "antes", 0.33, mais=1.025)  # aproximação lenta enquanto a objeção está na tela
+    abre0 = camera(A, "antes", ROSTO)
+    abre1 = camera(A, "antes", ROSTO, mais=1.025)  # aproximação lenta enquanto a objeção está na tela
     foco = forte(2.8, 3.6, 3.2)          # a imagem entra em foco numa pancada perto de 3,2 s
-    cam_foco = camera(A, "antes", 0.33, mais=1.09)  # o foco vem com uma aproximação rápida (referência)
+    cam_foco = camera(A, "antes", ROSTO, mais=1.09)  # o foco vem com uma aproximação rápida (referência)
     cena(A, "antes", 0.0, foco, abre0, abre1, "linear", desfoque=[DESFOQUE, DESFOQUE])
     cena(A, "antes", foco, foco + 0.3, abre1, cam_foco, "sai", desfoque=[DESFOQUE, 0.0])  # foco + aproximação em 0,3 s
 
@@ -176,7 +178,9 @@ def montar_base(estado, a, cfg, corte_alvo=None):
         """A câmera chega perto da área (meio caminho entre o rosto e ela), como na referência."""
         pts = np.array([q for it in itens_base[ar] for q in it["pontos"]])
         c = 0.45 * centro_rosto + 0.55 * pts.mean(0)
-        return camera(A, "antes", 0.33, c, 1.13 if ar in GRANDES else 1.2)
+        alt = float(np.linalg.norm(PA[10, :2] - PA[152, :2]))
+        c[1] = min(c[1] + 0.10 * alt, centro_rosto[1] + 0.20 * alt)  # sem parede sobrando em cima nem cabelo cortado
+        return camera(A, "antes", ROSTO, c, 1.13 if ar in GRANDES else 1.2)
 
     n = len(areas)
     MOVE, ZOOM_OUT = 0.45, 0.6
@@ -206,7 +210,7 @@ def montar_base(estado, a, cfg, corte_alvo=None):
         marcas.append({"ini": r2(ini + 0.06), "fim": r2(fim_h), "itens": itens, "area": ar, "crescer": 0.55})
         letreiros.append({"area": ar, "linhas": [x.strip() for x in textos[ar].split("|") if x.strip()],
                           "papel": "rotulo_foco", "ini": r2(ini + 0.5), "fim": r2(fim_h), "entra": 0.3, "sai": 0.0,
-                          "realce": 0.6, "_pts": [q for it in itens for q in it["pontos"]], "_cam": cam})
+                          "_tracos": [it["pontos"] for it in itens], "_cam": cam})
         if i < n - 1:
             prox = acento(fim_h + MOVE - 0.12, fim_h + MOVE + 0.12, fim_h + MOVE)  # a linha nova entra na pancada
             cena(A, "antes", fim_h, prox, cam, cams[i + 1], "")
@@ -215,7 +219,7 @@ def montar_base(estado, a, cfg, corte_alvo=None):
             t = fim_h
 
     # ---------- 3) recua para o rosto inteiro e funde no depois (no momento alto) ----------
-    cam_inteiro = camera(A, "antes", 0.33, mais=1.02)
+    cam_inteiro = camera(A, "antes", ROSTO, mais=1.02)
     cena(A, "antes", t, t + ZOOM_OUT, cams[-1], cam_inteiro, "")
     t += ZOOM_OUT
     if corte_alvo is not None and corte_alvo >= t + 0.05:
@@ -226,8 +230,8 @@ def montar_base(estado, a, cfg, corte_alvo=None):
         corte = forte(t + 0.1, t + 0.6, t + 0.15)
     if corte > t:
         cena(A, "antes", t, corte, cam_inteiro, cam_inteiro, "linear")
-    cam_dep0 = camera(A, "depois", 0.33, mais=1.03)
-    cam_dep1 = camera(A, "depois", 0.33, mais=1.07)
+    cam_dep0 = camera(A, "depois", ROSTO, mais=1.03)
+    cam_dep1 = camera(A, "depois", ROSTO, mais=1.07)
     cena(A, "antes", corte, corte + 0.55, cam_inteiro, cam_dep0, "linear", tipo="fusao")
     t = corte + 0.55
     resposta_fim = corte + 0.08
@@ -242,10 +246,10 @@ def montar_base(estado, a, cfg, corte_alvo=None):
     blocos = [(B, 1.2, 1.9), (A, 1.0, None)] if B else [(A, 1.1, None)]
     atual = (A, "depois", cam_dep1)
     for ang, antes_dur, depois_dur in blocos:
-        ca0 = camera(ang, "antes", 0.33)
-        ca1 = camera(ang, "antes", 0.33, mais=1.025)
-        cd0 = camera(ang, "depois", 0.33, mais=1.025)
-        cd1 = camera(ang, "depois", 0.33, mais=1.065)
+        ca0 = camera(ang, "antes", ROSTO)
+        ca1 = camera(ang, "antes", ROSTO, mais=1.025)
+        cd0 = camera(ang, "depois", ROSTO, mais=1.025)
+        cd1 = camera(ang, "depois", ROSTO, mais=1.065)
         mergulho(*atual, ang, "antes", ca0, d1)
         f = forte(d1 + 0.25 + antes_dur - 0.3, d1 + 0.25 + antes_dur + 0.3, d1 + 0.25 + antes_dur)
         cena(ang, "antes", d1 + 0.25, f, ca0, ca1, "linear")
@@ -309,7 +313,7 @@ def montar_base(estado, a, cfg, corte_alvo=None):
     for l in letreiros:
         if l.get("papel") != "rotulo_foco":
             continue
-        l["centro_topo"] = lugar_rotulo(l.pop("_pts"), l["linhas"], PA, l.pop("_cam"), u, caixa_resp)
+        l["centro_topo"] = lugar_rotulo(l.pop("_tracos"), l["linhas"], PA, l.pop("_cam"), u, caixa_resp)
 
     fim = seg[-1]["fim"]
     return {"estilo": "foco", "angulos": [A] + ([B] if B else []), "marcas": marcas, "letreiros": letreiros,
@@ -319,14 +323,16 @@ def montar_base(estado, a, cfg, corte_alvo=None):
             "musica_embutida": bool(estado.get("musica")) and estado["musica"].get("origem") != "app"}
 
 
-def lugar_rotulo(pts, linhas, P, cam, u, caixa_resp):
+def lugar_rotulo(tracos, linhas, P, cam, u, caixa_resp):
     """Centro-topo do rótulo: abaixo de uma ponta da linha (como na referência), ou ao lado dela; o que
     menos encosta em olhos, nariz, boca, queixo, na própria linha, na resposta e nas zonas do Reels."""
     f = fonte("rotulo_foco")
     tam = FONTES["rotulo_foco"][1]
     lw = max(f.getlength(x) for x in linhas)
-    lh = tam * 1.15 * len(linhas)
-    q = np.array(pts, float)
+    lh = entrelinha("rotulo_foco") * len(linhas)
+    tracos = [np.array(tr, float) for tr in tracos]
+    pontas = np.vstack(tracos)
+    q = np.vstack([np.linspace(a_, b_, 24) for tr in tracos for a_, b_ in zip(tr[:-1], tr[1:])])  # a linha inteira, não só os vértices
     x0, y0 = q.min(0)
     x1, y1 = q.max(0)
     s = cam[2]
@@ -335,9 +341,10 @@ def lugar_rotulo(pts, linhas, P, cam, u, caixa_resp):
         fp = np.array([na_tela(P[i, :2], cam) for i in idx])
         feic.append((*(fp.min(0) - 0.12 * u * s), *(fp.max(0) + 0.12 * u * s)))
     gap = 20
-    cands = [(q[0][0], q[0][1] + gap), (q[-1][0], q[-1][1] + gap), ((x0 + x1) / 2, y1 + gap),
+    cands = [(pontas[0][0], pontas[0][1] + gap), (pontas[-1][0], pontas[-1][1] + gap), ((x0 + x1) / 2, y1 + gap),
              (x0 - lw / 2 - gap, (y0 + y1) / 2 - lh / 2), (x1 + lw / 2 + gap, (y0 + y1) / 2 - lh / 2),
              ((x0 + x1) / 2, y0 - lh - gap)]
+    cands += [(tr[:, 0].mean() + d, tr[:, 1].max() + gap) for tr in tracos for d in (0, -40, 40)]  # embaixo de cada linha
     melhor, nota_m = None, None
     for cx, topo in cands:
         b = (cx - lw / 2, topo, cx + lw / 2, topo + lh)
@@ -345,7 +352,7 @@ def lugar_rotulo(pts, linhas, P, cam, u, caixa_resp):
         nota += 40 * sum(sobrepoe(b, fb, 4) for fb in feic) / (lw * lh)
         nota += 40 * sobrepoe(b, caixa_resp) / (lw * lh)
         dentro = ((q[:, 0] > b[0] - 6) & (q[:, 0] < b[2] + 6) & (q[:, 1] > b[1] - 6) & (q[:, 1] < b[3] + 6)).mean()
-        nota += 30 * dentro
+        nota += 60 * dentro
         if b[0] < W * MARGEM_LATERAL or b[2] > W * (1 - MARGEM_LATERAL) or b[1] < H * 0.09:
             nota += 25
         nota += 25 * sum(sobrepoe(b, (zx0 * W, zy0 * H, zx1 * W, zy1 * H)) for zx0, zy0, zx1, zy1 in ZONAS) / (lw * lh)

@@ -16,7 +16,7 @@ Rode `preparar` de novo com `--antes` e `--depois` corretos. Se só o ângulo sa
 Cada texto tem letra, peso e tamanho definidos em `scripts/comum.py` (`FONTES`), medidos para ler bem no celular. A letra é a Quicksand; só as doses do estilo doses (Open Sans) e as frases dos estilos foco e cortina (EB Garamond) fogem dela. Se a pessoa pedir outra, explique que o visual é fechado e ofereça outro estilo.
 
 ## Onde não pode ter texto
-Botões do Reels (direita, 48–86% da altura), usuário e legenda (abaixo de 82%), topo (acima de 9%), margem lateral de 6%. Nem em cima de olhos, nariz, boca ou queixo.
+Botões do Reels (direita, 48–86% da altura), usuário e legenda (abaixo de 82%), topo (acima de 9%), margem lateral de 6% (4% nas anotações). Nem em cima de olhos, nariz, boca ou queixo.
 
 ## Se algo falhar
 `diagnostico` testa o ambiente inteiro (bibliotecas, detector de rosto, fontes e gravação do vídeo) e diz o que está faltando.

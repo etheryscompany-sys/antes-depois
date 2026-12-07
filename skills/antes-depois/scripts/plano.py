@@ -10,12 +10,13 @@ Depois de gerar, o plano pode ser editado à mão (textos, pontos, tempos) e o
 render usa exatamente o que estiver nele. Rode de novo só para recomeçar.
 """
 import argparse
+import itertools
 import sys
 from pathlib import Path
 
 import numpy as np
 
-from comum import (ABERTURA_PADRAO, FONTES, H, MARGEM_LATERAL, W, ZONAS, fonte, gravar_json,
+from comum import (ABERTURA_PADRAO, FONTES, H, W, ZONAS, entrelinha, fonte, gravar_json,
                    ler_config, ler_json, pasta_trabalho, utf8)
 
 # Textos padrão: (problema, efeito, procedimento)
@@ -54,12 +55,12 @@ def lerp(a, b, t):
 
 
 def geometria(area, P, lado, frente, u, frontal=False):
-    """Ponto, traços, tracejado e o centro desejado do texto (o posicionador ajusta)."""
+    """Ponto, traços, de onde sai a setinha e o centro desejado do texto (o posicionador ajusta)."""
     L = LADO[lado]
     p = lambda i: P[i, :2].copy()
     fx = np.array([frente, 0.0])
     baixo = np.array([0.0, 1.0])
-    g = {"ponto": None, "tracos": [], "tracejado": None}
+    g = {"ponto": None, "tracos": [], "liga": None}
     if area == "olheira":
         pts = [p(i) + baixo * 0.1 * u for i in L["lower"][3:8]]
         if frontal:  # de frente: do nariz para fora (a seta não aponta para o meio dos olhos)
@@ -68,55 +69,62 @@ def geometria(area, P, lado, frente, u, frontal=False):
             pts = pts[::-1]
         fim = pts[-1] + fx * 0.5 * u - baixo * 0.6 * u
         if frontal:  # sobe por fora do olho; texto acima da sobrancelha do mesmo lado
-            fim = pts[-1] + fx * 0.35 * u - baixo * 0.9 * u
+            fim = pts[-1] + fx * 0.4 * u - baixo * 1.4 * u
         g["ponto"] = pts[0]
         g["tracos"] = [pts + [fim]]
-        g["alvo"] = (np.array([np.mean([q[0] for q in pts]), p(L["brow"])[1] - 0.9 * u]) if frontal
-                     else fim + fx * 1.6 * u - baixo * 0.9 * u)
+        g["alvo"] = fim + (fx * 1.3 * u if frontal else fx * 1.6 * u) - baixo * 0.9 * u
     elif area == "terco_medio":
         o = lerp(p(L["temple"]), p(L["malar"]), 0.55)
         e1 = lerp(p(L["malar2"]), p(L["cheek"]), 0.85)
         e2 = p(L["cheek"]) + baixo * 0.6 * u - fx * 0.1 * u
         g["tracos"] = [curva(o, e1, 0.12), curva(o, e2, 0.28)]
-        g["tracejado"] = [o + baixo * 0.25 * u, o + baixo * 0.85 * u, o + baixo * 0.85 * u + fx * 0.3 * u,
-                          o + baixo * 1.15 * u + fx * 0.3 * u]
-        g["alvo"] = g["tracejado"][-1] + baixo * 0.75 * u
+        g["liga"] = o
+        g["alvo"] = o + fx * 0.3 * u + baixo * 1.9 * u
+        if frontal:  # de frente, por fora do rosto: na altura da orelha, ou acima dela
+            g["alvo"] = o + fx * 1.4 * u + baixo * 1.6 * u
+            g["alvos_extra"] = [o + fx * 1.2 * u - baixo * 1.9 * u]
     elif area == "mandibula":
         pts = [p(i) + baixo * 0.08 * u for i in L["jaw"][1:6]]  # sempre do ângulo da mandíbula para o queixo
         g["ponto"] = pts[0]
         g["tracos"] = [pts]
-        s = pts[0]
-        g["tracejado"] = [s + baixo * 0.25 * u, s + baixo * 0.9 * u, s + baixo * 0.9 * u + fx * 0.3 * u,
-                          s + baixo * 1.2 * u + fx * 0.3 * u]
+        g["liga"] = pts[0]
         g["alvo"] = np.array([np.mean([q[0] for q in pts]), max(q[1] for q in pts) + 1.0 * u])
+        if frontal:  # de frente, mais para fora e mais alto: separado dos textos do queixo e dos lábios
+            g["alvo"] += fx * 1.8 * u - baixo * 0.5 * u
     elif area == "queixo":
-        d = p(152) + fx * 0.1 * u
-        g["ponto"] = d
-        g["tracejado"] = [d + (fx + baixo) * 0.15 * u, d + fx * 0.45 * u + baixo * 0.7 * u]
-        g["alvo"] = d + baixo * 1.5 * u
+        d = p(152) + (0 if frontal else fx * 0.1 * u)
+        g["ponto"] = g["liga"] = d
+        g["alvo"] = d + (baixo * 2.1 * u + fx * 0.2 * u if frontal else baixo * 1.5 * u)
     elif area == "labios":
         d = p(L["mouth"]) + fx * 0.1 * u if frontal else p(0) + fx * 0.05 * u
-        g["ponto"] = d
-        g["tracejado"] = [d + (fx - baixo) * 0.15 * u, d + fx * 0.6 * u - baixo * 0.55 * u]
+        g["ponto"] = g["liga"] = d
         g["alvo"] = d + fx * 1.8 * u - baixo * 1.1 * u
         g["alvos_extra"] = [p(152) + baixo * 1.6 * u]
+        if frontal:  # de frente, por fora da bochecha ou abaixo da mandíbula
+            g["alvo"] = d + fx * 3.2 * u + baixo * 0.3 * u
+            g["alvos_extra"] = [d + fx * 2.4 * u + baixo * 2.6 * u]
     elif area == "bigode_chines":
         pts = [p(L["ala"])] + [p(i) for i in L["nasolab"]] + [lerp(p(L["nasolab"][-1]), p(L["mouth"]), 0.6)]
         g["ponto"] = pts[0]
         g["tracos"] = [pts]
         e = pts[-1]
-        g["tracejado"] = [e + baixo * 0.2 * u, e + baixo * 0.8 * u - fx * 0.4 * u]
-        g["alvo"] = g["tracejado"][-1] + baixo * 0.7 * u - fx * 0.6 * u
+        g["liga"] = e
+        g["alvo"] = e + baixo * 1.5 * u - fx * 1.0 * u
+        if frontal:
+            g["alvo"] = e + fx * 3.0 * u + baixo * 0.6 * u
+            g["alvos_extra"] = [e + fx * 2.2 * u + baixo * 2.6 * u]
     elif area == "temporas":
         t = lerp(p(L["tempora"][0]), p(L["temple"]), 0.5)
-        g["ponto"] = t
-        g["tracejado"] = [t - (fx + baixo) * 0.15 * u, t - fx * 0.5 * u - baixo * 0.6 * u]
-        g["alvo"] = g["tracejado"][-1] - fx * 0.8 * u - baixo * 0.9 * u
+        g["ponto"] = g["liga"] = t
+        g["alvo"] = t - fx * 1.3 * u - baixo * 1.5 * u
+        if frontal:
+            g["alvo"] = t + fx * 0.9 * u - baixo * 1.5 * u
     elif area == "nariz":
         n = p(1) + fx * 0.1 * u
-        g["ponto"] = n
-        g["tracejado"] = [n + fx * 0.2 * u - baixo * 0.1 * u, n + fx * 0.7 * u - baixo * 0.4 * u]
-        g["alvo"] = g["tracejado"][-1] + fx * 1.0 * u - baixo * 0.9 * u
+        g["ponto"] = g["liga"] = n
+        g["alvo"] = n + fx * 1.7 * u - baixo * 1.3 * u
+        if frontal:
+            g["alvo"] = n + fx * 4.2 * u - baixo * 0.4 * u
     else:
         raise SystemExit(f"área desconhecida: {area}. Conhecidas: {', '.join(TEXTOS)}")
     return g
@@ -136,7 +144,7 @@ def curva(a, b, bojo):
 def caixa_texto(linhas, papel="anotacao"):
     f = fonte(papel)
     larg = max(f.getbbox(l)[2] for l in linhas)
-    alt = int(FONTES[papel][1] * 1.15 * len(linhas))
+    alt = int(entrelinha(papel) * len(linhas) + FONTES[papel][1] * 0.16)
     return larg, alt
 
 
@@ -163,38 +171,95 @@ def sobrepoe(a, b, folga=0):
     return max(0.0, min(a[2], b[2]) + folga - max(a[0], b[0]) + folga) * max(0.0, min(a[3], b[3]) + folga - max(a[1], b[1]) + folga)
 
 
-def proibido(b, outras):
-    x0, y0, x1, y1 = b
-    if x0 < W * MARGEM_LATERAL or x1 > W * (1 - MARGEM_LATERAL):
-        return True
-    if any(sobrepoe(b, (zx0 * W, zy0 * H, zx1 * W, zy1 * H)) > 0 for zx0, zy0, zx1, zy1 in ZONAS):
-        return True
-    return any(sobrepoe(b, o, 12) > 0 for o in outras)
+MARGEM_TEXTO = 0.04  # as anotações podem ir até perto da beirada: é o espaço que sobra ao lado do rosto
 
 
-def posicionar(alvo, larg, alt, outras, feicoes, linhas_pts, raio=480):
-    """Busca o centro do texto mais perto do alvo, fora das zonas, sem cobrir olhos,
-    nariz, boca nem as linhas das anotações. Devolve [centro_x, topo], caixa, distância."""
-    melhor = None
-    area = larg * alt
-    for dy in range(-raio, raio + 1, 16):
-        for dx in range(-raio, raio + 1, 16):
-            cx, cy = alvo[0] + dx, alvo[1] + dy
-            b = (cx - larg / 2, cy - alt / 2, cx + larg / 2, cy + alt / 2)
-            if proibido(b, outras):
-                continue
-            custo = np.hypot(dx, dy)
-            custo += 20000 * sum(sobrepoe(b, f) for f in feicoes) / area
-            dentro = ((linhas_pts[:, 0] > b[0] - 10) & (linhas_pts[:, 0] < b[2] + 10) &
-                      (linhas_pts[:, 1] > b[1] - 10) & (linhas_pts[:, 1] < b[3] + 10)).sum() if len(linhas_pts) else 0
-            custo += 60 * dentro
-            if melhor is None or custo < melhor[0]:
-                melhor = (custo, cx, cy, b, np.hypot(dx, dy))
-    if melhor is None:
+class Fundo:
+    """A foto atrás dos textos: diz, para qualquer retângulo, se o fundo é claro, se é misturado (metade
+    cabelo, metade parede) e quanto dele é rosto. Some de somas acumuladas: consulta na hora."""
+
+    def __init__(self, quadro, oval):
+        import cv2
+        c = cv2.cvtColor(quadro, cv2.COLOR_RGB2GRAY).astype(np.float64) / 255
+        m = np.zeros((H, W), np.uint8)
+        cv2.fillConvexPoly(m, np.round(oval).astype(np.int32), 1)
+        soma = lambda x: np.pad(x.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+        self.claro, self.claro2, self.rosto = soma(c), soma(c * c), soma(m.astype(np.float64))
+
+    def media(self, s, x0, y0, x1, y1):
+        x0, x1 = np.clip(np.round([x0, x1]).astype(int), 0, W)
+        y0, y1 = np.clip(np.round([y0, y1]).astype(int), 0, H)
+        return (s[y1, x1] - s[y0, x1] - s[y1, x0] + s[y0, x0]) / np.maximum((x1 - x0) * (y1 - y0), 1)
+
+    def custo(self, x0, y0, x1, y1):
+        m = self.media(self.claro, x0, y0, x1, y1)
+        desvio = np.sqrt(np.maximum(self.media(self.claro2, x0, y0, x1, y1) - m * m, 0))
+        return 110 * np.clip(m - 0.4, 0, 1) + 160 * desvio + 330 * self.media(self.rosto, x0, y0, x1, y1)
+
+
+def posicionar(alvo, larg, alt, outras, feicoes, linhas_pts, raio=480, fundo=None):
+    """O melhor lugar para o texto perto do alvo: dentro da tela, fora dos botões do Reels e dos outros
+    textos, sem cobrir olhos, nariz, boca nem linhas, de preferência fora do rosto e num fundo em que se lê
+    bem. Devolve [centro_x, topo], caixa, distância até o alvo e custo (menor é melhor)."""
+    k = np.arange(-raio, raio + 1, 16)
+    dx, dy = (g.ravel() for g in np.meshgrid(k, k))
+    x0, y0 = alvo[0] + dx - larg / 2, alvo[1] + dy - alt / 2
+    x1, y1 = x0 + larg, y0 + alt
+    cruza = lambda q, f=0: (np.maximum(0, np.minimum(x1, q[2] + f) - np.maximum(x0, q[0] - f)) *
+                            np.maximum(0, np.minimum(y1, q[3] + f) - np.maximum(y0, q[1] - f)))
+    ok = (x0 >= W * MARGEM_TEXTO) & (x1 <= W * (1 - MARGEM_TEXTO))
+    for zx0, zy0, zx1, zy1 in ZONAS:
+        ok &= cruza((zx0 * W, zy0 * H, zx1 * W, zy1 * H)) <= 0
+    for o in outras:
+        ok &= cruza(o, 26) <= 0
+    if not ok.any():
         b = (alvo[0] - larg / 2, alvo[1] - alt / 2, alvo[0] + larg / 2, alvo[1] + alt / 2)
-        return [round(float(alvo[0]), 1), round(float(alvo[1] - alt / 2), 1)], b, 999.0
-    _, cx, cy, b, dist = melhor
-    return [round(float(cx), 1), round(float(cy - alt / 2), 1)], b, float(dist)
+        return [round(float(alvo[0]), 1), round(float(alvo[1] - alt / 2), 1)], b, 999.0, 1e6
+    dist = np.hypot(dx, dy)
+    custo = dist + 20000 * sum(cruza(f) for f in feicoes) / (larg * alt)
+    for q in linhas_pts:
+        custo = custo + 60 * ((q[0] > x0 - 10) & (q[0] < x1 + 10) & (q[1] > y0 - 10) & (q[1] < y1 + 10))
+    if fundo is not None:
+        custo = custo + fundo.custo(x0, y0, x1, y1)
+    i = int(np.argmin(np.where(ok, custo, 1e9)))
+    b = (float(x0[i]), float(y0[i]), float(x1[i]), float(y1[i]))
+    return [round((b[0] + b[2]) / 2, 1), round(b[1], 1)], b, float(dist[i]), float(custo[i])
+
+
+def ligar(o, caixa, u, outras=()):
+    """Setinha pontilhada da anotação até o texto: em degrau quando o texto está acima ou abaixo (como no
+    modelo), reta quando está ao lado, desviando dos outros textos. Texto encostado não precisa de seta."""
+    x0, y0, x1, y1 = caixa
+    o = np.array(o, float)
+    alvo = np.array([np.clip(o[0], x0 + 30, x1 - 30), np.clip(o[1], y0, y1)])
+    v = alvo - o
+    n = np.linalg.norm(v)
+    if n < 0.45 * u:
+        return None, 0
+    v = v / n
+    caminhos = [[o + v * 0.2 * u, alvo - v * 14]]
+    if abs(v[1]) > abs(v[0]) and (o[1] < y0 or o[1] > y1):
+        s = np.sign(v[1])
+        ini, fim_y = o + np.array([0, s * 0.22 * u]), alvo[1] - s * 14
+        lado = np.sign((x0 + x1) / 2 - o[0]) or 1.0
+        for dx in (0.3, -0.3, 0.5, -0.5):
+            x = o[0] + lado * dx * u
+            if x0 + 30 <= x <= x1 - 30 and abs(fim_y - ini[1]) > 0.5 * u:
+                for k in (0.6, 0.2):
+                    meio = ini[1] + (fim_y - ini[1]) * k
+                    caminhos.append([ini, np.array([ini[0], meio]), np.array([x, meio]), np.array([x, fim_y])])
+        caminhos = caminhos[1:] + caminhos[:1]
+        vaos = [x for b in outras for x in (b[0] - 24, b[2] + 24) if x0 + 30 <= x <= x1 - 30]  # os vãos entre os textos
+        for x in [*vaos, *np.linspace(x0 + 30, x1 - 30, 7)]:  # sem lugar para o degrau: sai de lado e desce (ou sobe) reto
+            if abs(x - o[0]) > 0.4 * u:
+                caminhos.append([o + [np.sign(x - o[0]) * 0.2 * u, 0], np.array([x, o[1]]), np.array([x, fim_y])])
+
+    def aperto(c):
+        pts = np.vstack([np.linspace(a, b, max(2, int(np.linalg.norm(b - a) / 4))) for a, b in zip(c[:-1], c[1:])])
+        return sum(((pts[:, 0] > b[0] - 20) & (pts[:, 0] < b[2] + 20) & (pts[:, 1] > b[1] - 8) & (pts[:, 1] < b[3] + 8)).sum()
+                   for b in outras)
+    melhor = min(range(len(caminhos)), key=lambda i: (aperto(caminhos[i]), i))
+    return [list(np.round(q, 1)) for q in caminhos[melhor]], int(aperto(caminhos[melhor]))
 
 
 def abertura_ao_vivo(estado, a0):
@@ -507,86 +572,130 @@ def main():
     u = altura_rosto * 0.1
     frente = 1.0 if desvio >= 0 else -1.0
     frontal = abs(desvio) < 0.25 * u
-    if frontal:
-        # de frente: anota o lado que aparece à esquerda da tela (a direita, da metade para baixo,
-        # é a zona dos botões do Reels) e as setas apontam para fora do rosto
-        lado = "R" if P[234, 0] < P[454, 0] else "L"
-        borda = 234 if lado == "R" else 454
-        frente = 1.0 if P[borda, 0] > P[1, 0] else -1.0
 
     areas = [APELIDOS.get(x.strip().lower(), x.strip().lower().replace(" ", "_")) for x in a.areas.split(",") if x.strip()]
-    if frontal and len(areas) > 3:
-        print("AVISO: de frente cabem até 3 anotações sem lotar um lado do rosto; "
-              "se houver foto de perfil ¾, use-a como primeiro ângulo (é onde as anotações ficam melhores)")
+    areas = list(dict.fromkeys(areas))
     if len(areas) > 6:
         print("AVISO: mais de 6 áreas; agrupe algumas para não lotar o rosto.")
     if a.curta and len(areas) > 3:
         print("AVISO: a versão curta usa até 3 anotações; ficaram as 3 primeiras da ordem.")
-    itens = []
-    for ar in areas:
-        g = geometria(ar, P, lado, frente, u, frontal)
+    # De frente há dois lados: cada área pode ser anotada à esquerda ou à direita da tela, e as setas
+    # apontam para fora do rosto. De lado, só o lado visível.
+    esq = "R" if P[234, 0] < P[454, 0] else "L"
+    lados = [(esq, -1.0), ("L" if esq == "R" else "R", 1.0)] if frontal else [(lado, frente)]
+    zz = lambda v: [list(np.round(ajustar_zoom(q), 1)) for q in v]
+
+    def item(ar, ld, fr):
+        if ar not in TEXTOS or ar == "labios_queixo":
+            raise SystemExit(f"área desconhecida: {ar}. Conhecidas: {', '.join(x for x in TEXTOS if x != 'labios_queixo')}")
+        g = geometria(ar, P, ld, fr, u, frontal)
         prob, efeito, proc = TEXTOS[ar]
-        itens.append((ar, g, [prob, proc if a.procedimento else efeito]))
-    # ordem: de cima para baixo pela âncora (dá o zigue-zague natural do rosto)
-    itens.sort(key=lambda it: (it[1]["ponto"] if it[1]["ponto"] is not None else it[1]["tracos"][0][0])[1])
-    if a.curta:
-        itens = itens[:3]
-    anotacoes, caixas, avisos = [], [], []
+        ref = g["ponto"] if g["ponto"] is not None else g["tracos"][0][0]
+        return {"area": ar, "texto": [prob, proc if a.procedimento else efeito], "ordem": float(ref[1]), "lado": fr,
+                "ponto": None if g["ponto"] is None else list(np.round(ajustar_zoom(g["ponto"]), 1)),
+                "tracos": [zz(tr) for tr in g["tracos"]], "liga": None if g["liga"] is None else ajustar_zoom(g["liga"]),
+                "alvos": [ajustar_zoom(x) for x in [g["alvo"]] + g.get("alvos_extra", [])]}
+
     feicoes = caixas_feicoes(P, u)
-    zz = lambda v: None if v is None else [list(np.round(ajustar_zoom(q), 1)) for q in v]
-    geo = [(ar, g, texto, zz(g["tracejado"]), [zz(tr) for tr in g["tracos"]]) for ar, g, texto in itens]
-    todos_pts = np.array([q for _, g, _, tc, trs in geo for tr in trs + ([tc] if tc else []) for q in tr]
-                         + [ajustar_zoom(g["ponto"]) for _, g, _, _, _ in geo if g["ponto"] is not None]).reshape(-1, 2)
-    nomes = {ar for ar, *_ in geo}
-    labios_pendente = None  # lábios sem lugar livre: vira anotação única com o queixo
+    import cv2
+    quadro = cv2.cvtColor(cv2.imdecode(np.fromfile(str(trab / estado["angulos"][a0]["antes"]["quadro"]), np.uint8),
+                                       cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+    z = ZOOM_ABERTURA
+    quadro = cv2.warpAffine(quadro, np.array([[z, 0, (1 - z) * W / 2], [0, z, (1 - z) * H / 2]]), (W, H), borderMode=cv2.BORDER_REPLICATE)
+    oval = ajustar_zoom(P[OVAL, :2])
+    fundo = Fundo(quadro, oval.mean(0) + (oval - oval.mean(0)) * 0.92)
+    perto = int(3.2 * u)
 
-    def seta_para(d, caixa):
-        alvo_b = np.array([np.clip(d[0], caixa[0], caixa[2]), np.clip(d[1], caixa[1], caixa[3])])
-        v = alvo_b - d
-        n = np.linalg.norm(v)
-        if n <= 1:
-            return None
-        v = v / n
-        return [list(np.round(d + v * 0.2 * u, 1)), list(np.round(alvo_b - v * 14, 1))]
+    def arrumar(itens):
+        """Posiciona os textos de uma combinação de lados. Devolve (custo total, anotações, avisos)."""
+        itens = sorted(itens, key=lambda it: it["ordem"])  # de cima para baixo: dá o zigue-zague do modelo
+        if a.curta:
+            itens = itens[:3]
+        linhas = [np.array(q) for it in itens for tr in it["tracos"] for q in tr] + [np.array(it["ponto"]) for it in itens if it["ponto"]]
+        nomes = {it["area"] for it in itens}
+        caixas, saida, avs, total, pendente = [], [], [], 0.0, None  # pendente: lábios sem lugar, vai junto com o queixo
+        for it in itens:
+            ar, texto, extras = it["area"], it["texto"], []
+            if ar == "queixo" and pendente is not None:
+                ar, texto = "labios_queixo", [TEXTOS["labios_queixo"][0], TEXTOS["labios_queixo"][2 if a.procedimento else 1]]
+            larg, alt = caixa_texto(texto)
+            ref = np.array(it["ponto"] if it["ponto"] is not None else it["tracos"][0][0])
+            alvos = list(it["alvos"])
+            if not frontal:
+                alvos.insert(1, np.array([2 * ref[0] - alvos[0][0], alvos[0][1]]))
+            protege = feicoes
+            if frontal and ar == "mandibula":  # pode chegar na beirada do queixo: ganha altura e se separa dos outros
+                q = feicoes[-1]
+                protege = feicoes[:-1] + [(q[0] + 0.42 * (q[2] - q[0]), q[1], q[2] - 0.42 * (q[2] - q[0]), q[3])]
+            tent = [posicionar(c, larg, alt, caixas, protege, linhas, perto, fundo) for c in alvos]
+            idx = min(range(len(tent)), key=lambda i: tent[i][3] + 25 * i)
+            pos, caixa, dist, custo = tent[idx]
+            if dist >= 999:
+                pos, caixa, dist, custo = posicionar(alvos[0], larg, alt, caixas, feicoes, linhas, 480, fundo)
+                custo += 400
+            cobre = sum(sobrepoe(caixa, f) for f in protege) > 0.04 * larg * alt
+            if ar == "labios" and "queixo" in nomes and (cobre or dist > 2.5 * u or (not frontal and idx != 0)):
+                pendente, total = it["ponto"], total + 120
+                continue
+            caixas.append(caixa)
+            if ar == "labios_queixo":
+                # lábios -> ponto do queixo -> texto: a setinha dos lábios fica entre os dois pontos e não cruza textos
+                d, q = np.array(pendente), np.array(it["ponto"])
+                v = (q - d) / (np.linalg.norm(q - d) + 1e-9)
+                extras.append({"ponto": pendente, "tracejado": [list(np.round(d + v * 0.2 * u, 1)), list(np.round(q - v * 0.3 * u, 1))]})
+            if cobre:
+                avs.append(f"{ar}: não há lugar livre perto; o texto cobre parte de olho, nariz, boca ou queixo. "
+                           "Ajuste no plano.json ou tire uma área")
+            if dist > 4 * u:
+                avs.append(f"{ar}: o texto ficou longe da anotação ({dist:.0f} px); confira na prévia")
+            total += custo
+            saida.append({"area": ar, "texto": texto, "ponto": it["ponto"], "tracos": it["tracos"], "tracejado": None,
+                          "extras": extras, "texto_centro_topo": pos, "liga": it["liga"]})
+        # textos quase na mesma altura ficam na mesma linha
+        for m, x in enumerate(saida):
+            for n in range(m):
+                d = caixas[m][1] - caixas[n][1]
+                if 0 < abs(d) <= 48:
+                    nova = (caixas[m][0], caixas[n][1], caixas[m][2], caixas[n][1] + caixas[m][3] - caixas[m][1])
+                    if not any(sobrepoe(nova, o, 12) for k, o in enumerate(caixas) if k != m):
+                        caixas[m], x["texto_centro_topo"] = nova, [x["texto_centro_topo"][0], saida[n]["texto_centro_topo"][1]]
+                    break
+        for m, x in enumerate(saida):
+            liga = x.pop("liga")
+            if liga is not None:
+                outras, c0 = [o for k, o in enumerate(caixas) if k != m], caixas[m]
+                x["tracejado"], ruim = ligar(liga, c0, u, outras)
+                for dx in (-30, 30, -60, 60, -90, 90, -120, 120):  # setinha espremida entre textos: o texto anda um pouco
+                    if not ruim:
+                        break
+                    c = (c0[0] + dx, c0[1], c0[2] + dx, c0[3])
+                    if (c[0] < W * MARGEM_TEXTO or c[2] > W * (1 - MARGEM_TEXTO) or any(sobrepoe(c, o, 12) for o in outras)
+                            or any(sobrepoe(c, z) for z in ((zx0 * W, zy0 * H, zx1 * W, zy1 * H) for zx0, zy0, zx1, zy1 in ZONAS))):
+                        continue
+                    novo, r = ligar(liga, c, u, outras)
+                    if novo is not None and r < ruim:
+                        x["tracejado"], ruim, caixas[m] = novo, r, c
+                        x["texto_centro_topo"] = [round((c0[0] + c0[2]) / 2 + dx, 1), x["texto_centro_topo"][1]]
+        if pendente is not None and not any(x["area"] == "labios_queixo" for x in saida):
+            avs.append("labios: ficou sem lugar e não foi juntado ao queixo; confira na prévia")
+        return total, saida, avs
 
-    for ar, g, texto, tracejado, tracos in geo:
-        ponto = None if g["ponto"] is None else list(np.round(ajustar_zoom(g["ponto"]), 1))
-        extras = []
-        if ar == "queixo" and labios_pendente is not None:
-            ar, texto = "labios_queixo", [TEXTOS["labios_queixo"][0], TEXTOS["labios_queixo"][2 if a.procedimento else 1]]
-        larg, alt = caixa_texto(texto)
-        alvo = ajustar_zoom(g["alvo"])
-        ref = np.array(ponto) if ponto is not None else np.array(tracos[0][0])
-        perto = int(3.2 * u)
-        candidatos = [alvo, np.array([2 * ref[0] - alvo[0], alvo[1]])] + [ajustar_zoom(x) for x in g.get("alvos_extra", [])]
-        tentativas = [posicionar(c, larg, alt, caixas, feicoes, todos_pts, perto) for c in candidatos]
-        validas = [(i, t) for i, t in enumerate(tentativas) if t[2] < 999]
-        if validas:
-            idx, (pos, caixa, dist) = min(validas, key=lambda it: it[1][2])
+    melhor = None
+    for escolha in itertools.product(range(len(lados)), repeat=min(len(areas), 6)):
+        sobra = len(areas) - len(escolha)
+        direita = sum(escolha)
+        if len(lados) == 2 and abs(2 * direita - len(escolha)) > 1:
+            continue  # os dois lados dividem as anotações por igual
+        itens = [item(ar, *lados[k]) for ar, k in zip(areas, list(escolha) + [0] * sobra)]
+        if len(lados) == 2:  # seguidas no mesmo lado: perde o zigue-zague
+            seq = [it["lado"] for it in sorted(itens, key=lambda it: it["ordem"])]
+            extra = 70 * sum(x == y for x, y in zip(seq, seq[1:]))
         else:
-            idx, (pos, caixa, dist) = -1, posicionar(alvo, larg, alt, caixas, feicoes, todos_pts)
-        cobre = any(sobrepoe(caixa, f) > 0 for f in feicoes)
-        if ar == "labios" and "queixo" in nomes and (idx != 0 or cobre or dist > 2.5 * u):
-            labios_pendente = ponto
-            continue
-        caixas.append(caixa)
-        if ponto is not None and not tracos and tracejado:
-            tracejado = seta_para(np.array(ponto), caixa) or tracejado
-        if ar == "labios_queixo":
-            # lábios -> ponto do queixo -> texto: a setinha dos lábios fica entre os dois pontos e não cruza textos
-            d, q = np.array(labios_pendente), np.array(ponto)
-            v = (q - d) / (np.linalg.norm(q - d) + 1e-9)
-            extras.append({"ponto": labios_pendente,
-                           "tracejado": [list(np.round(d + v * 0.2 * u, 1)), list(np.round(q - v * 0.3 * u, 1))]})
-        if cobre:
-            avisos.append(f"{ar}: não há lugar livre perto; o texto cobre parte de olho, nariz, boca ou queixo. "
-                          "Ajuste no plano.json ou tire uma área")
-        if dist > 4 * u:
-            avisos.append(f"{ar}: o texto ficou longe da anotação ({dist:.0f} px); confira na prévia")
-        anotacoes.append({"area": ar, "texto": texto, "ponto": ponto, "tracos": tracos, "tracejado": tracejado,
-                          "extras": extras, "texto_centro_topo": pos})
-    if labios_pendente is not None and not any(x["area"] == "labios_queixo" for x in anotacoes):
-        avisos.append("labios: ficou sem lugar e não foi juntado ao queixo; confira na prévia")
+            extra = 0
+        res = arrumar(itens)
+        if melhor is None or res[0] + extra < melhor[0]:
+            melhor = (res[0] + extra,) + res[1:]
+    _, anotacoes, avisos = melhor
     tl = linha_do_tempo(len(anotacoes), angulos, estado, curta=a.curta)
     for an, tm in zip(anotacoes, tl["anotacoes"]):
         an.update(tm)

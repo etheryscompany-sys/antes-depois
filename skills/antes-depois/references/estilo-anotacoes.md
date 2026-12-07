@@ -3,7 +3,7 @@
 O rosto congela, anotações de problema e solução se desenham sobre ele e o depois aparece em fusão. Cerca de 35 s com 3 ângulos, ou 15 a 20 s na versão curta.
 
 ## O que precisa
-- **Áreas tratadas.** As anotações vão no primeiro ângulo (¾, depois frente, depois lado). De frente cabem até 3; com mais áreas, peça a foto de ¾.
+- **Áreas tratadas.** As anotações vão no primeiro ângulo (¾, depois frente, depois lado). De frente os textos usam os dois lados do rosto (até 6 áreas); nunca peça menos áreas nem outra foto por falta de espaço.
 - A frase de abertura já vem pronta. Se quiser melhorar, sugira uma a partir da área principal.
 
 ## Plano
