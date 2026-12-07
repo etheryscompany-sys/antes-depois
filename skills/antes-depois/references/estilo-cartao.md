@@ -4,7 +4,7 @@ Tudo dentro de um cartão de vidro sobre fundo preto: ANTES e DEPOIS com rótulo
 
 ## O que precisa
 - **Até 3 áreas por ângulo** (usa ¾ e frente). Os rótulos já vêm prontos ("Olheiras profundas" vira "Olhar descansado").
-- Pergunte uma vez, junto com o resto, se a pessoa quer usar: o nome do procedimento (sem marca de produto), uma foto do dia (`preparar --durante`) e o logo em PNG de fundo transparente (`preparar --logo`). Nada disso é obrigatório.
+- Pergunte uma vez o que ela quer incluir (seleção, pode marcar mais de um): *Nome do procedimento*, *Foto do dia*, *Logo* ou *Nada disso*. Depois peça só o que ela marcou: o nome vai sem marca de produto, a foto em `preparar --durante` e o logo, em PNG de fundo transparente, em `preparar --logo`.
 
 ## Plano
 ```

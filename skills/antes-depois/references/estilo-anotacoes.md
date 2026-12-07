@@ -4,7 +4,7 @@ O rosto congela, anotações de problema e solução se desenham sobre ele e o d
 
 ## O que precisa
 - **Áreas tratadas.** As anotações vão no primeiro ângulo (¾, depois frente, depois lado). De frente os textos usam os dois lados do rosto (até 6 áreas); nunca peça menos áreas nem outra foto por falta de espaço.
-- A frase de abertura já vem pronta. Se quiser melhorar, sugira uma a partir da área principal.
+- A frase de abertura já vem pronta.
 
 ## Plano
 ```
@@ -13,7 +13,7 @@ plano <caso> --estilo anotacoes --areas olheira,mandibula,queixo --final "@clini
 Opcionais: `--abertura "frase"`, `--tempo "21 dias depois"`, `--curta`, `--procedimento` (textos falam do procedimento, e não do efeito).
 
 ## Conferir na prévia
-Texto em cima de olho, nariz, boca ou queixo; texto longe da seta; seta cruzando outro texto. Corrija em `_CLAUDE/plano.json` (`texto_centro_topo`, `tracejado`). Lábios sem lugar livre viram sozinhos "Lábios e queixo..". Se o script avisar que falta lugar, sugira tirar ou juntar uma área.
+Texto em cima de olho, nariz, boca ou queixo; texto longe da seta; seta cruzando outro texto. Corrija em `_CLAUDE/plano.json` (`texto_centro_topo`, `tracejado`). Lábios sem lugar livre viram sozinhos "Lábios e queixo..". Se o script avisar que falta lugar, mude a posição à mão; se uma área ainda ficar de fora, conte ao entregar o vídeo.
 
 Se o antes for vídeo, a abertura toca ao vivo e congela onde as linhas começam.
 

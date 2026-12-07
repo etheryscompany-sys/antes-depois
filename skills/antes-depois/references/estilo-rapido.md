@@ -5,7 +5,7 @@ Vídeo relâmpago de uns 10 s, sem texto nem dose: uma marcação por batida, um
 ## O que precisa
 - **Até 5 áreas.**
 - O antes **de frente** (onde entram as marcações) e o antes e depois em **¾** (capa, resultado e tela dividida). Com um ângulo só, ele serve para tudo.
-- Pergunte uma vez se existe uma foto do dia do procedimento. Ela entra depois do mergulho no preto: passe em `preparar --durante`.
+- Pergunte uma vez se ela tem uma foto do dia do procedimento (seleção: *Tenho* ou *Não tenho*). A foto entra depois do mergulho no preto: passe em `preparar --durante`.
 
 ## Plano
 ```

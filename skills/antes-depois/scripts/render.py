@@ -995,7 +995,7 @@ def juntar(quadros):
 
 
 def previa(trab, estado, plano):
-    """(prévia limpa, para a pessoa; a mesma com as faixas do Instagram e os tempos, para conferir)."""
+    """Imagem com as faixas do Instagram e os tempos, só para conferir antes de desenhar o vídeo."""
     base = Base(trab, estado)
     if plano.get("estilo") in ("mapa", "rapido", "contorno", "cartao", "doses", "foco", "cortina"):
         # mapa: uma prévia por região; rapido: uma por marcação (capa, cada área, setas, depois, tela dividida)
@@ -1030,25 +1030,21 @@ def previa(trab, estado, plano):
                 t = {"depois": m["ini"] + 0.8, "setas": min(m["ini"] + 0.45, m["fim"] - 0.15)}.get(nome, m["fim"] - 0.05)
                 momentos.append((t, f"{nome}  {m['ini']:.1f}s"))  # setas antes do escurecer do mergulho
             momentos.append((plano["eventos"]["fim"] - 0.05, "tela dividida"))
-        quadros, limpos = [], []
+        quadros = []
         for t, rotulo in momentos:
             out = Image.fromarray(quadro_final(base, plano, t, [], {})).convert("RGBA")
-            limpos.append(out.convert("RGB").resize((W // 3, H // 3), Image.LANCZOS))
             marc, dm = marcar_zonas(out)
             dm.text((40, 200) if plano["estilo"] != "cartao" else (40, 120), rotulo, font=fonte("tempo"), fill=(255, 196, 0, 255))
             out.alpha_composite(marc)
             quadros.append(out.convert("RGB").resize((W // 3, H // 3), Image.LANCZOS))
         dest = proxima_versao(trab, "previa", ".jpg")
-        conferir = dest.with_name(dest.stem + "_conferir.jpg")
-        juntar(limpos).save(dest, quality=90)
-        juntar(quadros).save(conferir, quality=88)
-        return dest, conferir
+        juntar(quadros).save(dest, quality=88)
+        return dest
     t = plano["eventos"]["saida"] - 0.01
     img = base.quadro(plano["segmentos"], t)
     claros = [fundo_claro(img, an) for an in plano["anotacoes"]]
     prgb, alpha = desenhar_anotacoes(plano, estado_anotacoes(plano, t), claros)
     out = Image.fromarray(compor(img, prgb, alpha)).convert("RGBA")
-    limpo = out.convert("RGB")
     marc, dm = marcar_zonas(out)
     f = fonte("tempo", 0.8)
     for i, an in enumerate(plano["anotacoes"], 1):
@@ -1059,10 +1055,8 @@ def previa(trab, estado, plano):
         dm.text((x + 22, y - 12), f"{an['texto_em']:.1f}s", font=f, fill=(255, 196, 0, 255))
     out.alpha_composite(marc)
     dest = proxima_versao(trab, "previa", ".jpg")
-    conferir = dest.with_name(dest.stem + "_conferir.jpg")
-    limpo.save(dest, quality=90)
-    out.convert("RGB").save(conferir, quality=88)
-    return dest, conferir
+    out.convert("RGB").save(dest, quality=88)
+    return dest
 
 
 def plano_de_teste(plano, estado):
@@ -1242,9 +1236,7 @@ def main():
     if not plano:
         sys.exit("Rode o plano.py antes.")
     if a.previa:
-        limpa, conferir = previa(trab, estado, plano)
-        print("prévia para mostrar:", entregar(limpa))
-        print("prévia para você conferir (faixas vermelhas = botões do Instagram):", conferir)
+        print("prévia (só para você conferir; faixas vermelhas = botões do Instagram):", previa(trab, estado, plano))
         return
     feito = video(trab, caso, estado, plano, teste=a.teste, limite=a.limite)
     if feito is None:
