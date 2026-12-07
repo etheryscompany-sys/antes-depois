@@ -2,7 +2,7 @@
 name: antes-depois
 description: Cria vídeo vertical de antes e depois de harmonização facial (Reels, TikTok) em 8 estilos, com fotos ou vídeos. Use sempre que pedirem antes e depois ou vídeo do resultado de uma paciente.
 metadata:
-  version: "25"
+  version: "26"
 ---
 
 # Antes e depois
@@ -10,6 +10,19 @@ metadata:
 Transforme as fotos (ou vídeos) de antes e depois de uma paciente num vídeo vertical pronto para postar. Os scripts calculam e desenham; você conversa, confere e entrega.
 
 Quem usa é gente de clínica, quase sempre pelo celular. Fale em português, curto, sem termos técnicos (nada de comando, script ou nome de pasta na conversa).
+
+## Se a pessoa anexou este pacote ou pediu para instalar
+
+A skill roda aqui, no servidor do Claude. **A pessoa não instala nada no computador nem no celular**, então nunca fale em Windows, terminal, pastas ou Claude Code.
+
+1. Descompacte o pacote em `~/skill-antes-depois`, se ele veio fechado. Pronto: a skill já funciona **nesta conversa**.
+2. Copie o pacote para `/mnt/user-data/outputs/antes-depois.skill`, mostre o arquivo e diga:
+
+   > Toque em **Salvar** para guardar a skill no seu Claude. Se o botão não aparecer, tudo bem: ela já funciona nesta conversa.
+
+3. Na mesma resposta, siga para "Começo da conversa", sem esperar ela salvar.
+
+Sem o botão, basta anexar o pacote de novo quando ela quiser outro vídeo.
 
 ## Como perguntar
 
@@ -28,7 +41,7 @@ python3 "<pasta desta skill>/scripts/ad.py" <etapa> <caso> [opções]
 ```
 
 - **`<caso>`** é a pasta da paciente. No celular ou no site, use `~/antes-depois/<nome-curto>`: ela é criada e as fotos são copiadas para lá. No computador, use a pasta onde as fotos já estão; o que é gerado fica em `_CLAUDE/` dentro dela, e as fotos nunca são movidas nem alteradas.
-- **No Windows**, use `python` no lugar de `python3`. Sem Python instalado, avise que falta instalar e, com o "sim", rode `powershell -ExecutionPolicy Bypass -File "<pasta desta skill>/scripts/instalar.ps1"`; daí em diante o Python é `~/.antes-depois/venv/Scripts/python.exe`.
+- **Só no Claude Code do Windows**, use `python` no lugar de `python3`. Se não houver Python, avise e, com o "sim", instale com `winget install -e --id Python.Python.3.12`.
 - **Se a saída disser CONTINUA, ou se o comando for cortado por tempo**, rode o mesmo comando de novo até terminar. Servidores limitam o tempo de cada comando, e tanto a instalação quanto o vídeo retomam de onde pararam.
 - **Se a saída disser SEM REDE**, siga "Sem rede", logo abaixo.
 - **Se falhar por outro motivo**, rode a etapa `diagnostico`, que diz o que está faltando.

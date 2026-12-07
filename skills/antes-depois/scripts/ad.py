@@ -11,7 +11,7 @@
 
 Usa só a biblioteca padrão do Python, porque roda antes de qualquer instalação. Na primeira vez num
 servidor (celular, claude.ai) instala as bibliotecas numa pasta própria; depois abre direto.
-No Windows usa o ambiente criado pelo instalar.ps1, se existir.
+Se existir um ambiente próprio em ~/.antes-depois/venv, usa esse.
 """
 import hashlib
 import json
@@ -147,7 +147,7 @@ def preparar_ambiente(avisar=True):
         python = sys.executable
     if not python:
         if os.name == "nt":
-            sys.exit("Falta instalar a skill neste computador: rode scripts/instalar.ps1.\n" + motivo)
+            sys.exit("Não consegui baixar o que o vídeo precisa neste computador.\n" + motivo)
         sys.exit("SEM REDE: não consegui baixar o que o vídeo precisa. Siga \"Sem rede\", na SKILL.md.\n" + motivo)
 
     exe = ffmpeg_do_sistema() or ffmpeg_das_libs(python, libs)
