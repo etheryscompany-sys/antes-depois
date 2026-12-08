@@ -2,7 +2,7 @@
 name: antes-depois
 description: Cria vídeo vertical de antes e depois de harmonização facial (Reels, TikTok) em 8 estilos, com fotos ou vídeos. Use sempre que pedirem antes e depois ou vídeo do resultado de uma paciente.
 metadata:
-  version: "27"
+  version: "28"
 ---
 
 # Antes e depois
@@ -26,8 +26,9 @@ Sem o botão, basta anexar o pacote de novo quando ela quiser outro vídeo.
 
 ## Como perguntar
 
-**Pergunta com resposta previsível é de tocar, não de digitar.** Use a ferramenta de seleção da conversa: `ask_user_input_v0` no app e no site, `AskUserQuestion` no computador. A pessoa só anexa as fotos e digita o @ e o que foi feito na paciente.
+**Pergunta com resposta previsível é de tocar, não de digitar.** Use a ferramenta de seleção da conversa: `ask_user_input_v0` no app e no site, `AskUserQuestion` no computador. A pessoa só anexa as fotos e digita o @ e as doses.
 
+- **Tudo o que este roteiro marca com "(seleção)" sai sempre pela ferramenta**, com as opções para tocar: nunca escrito no chat, nem várias perguntas juntas numa mensagem. Se a ferramenta não estiver na sua lista, procure por ela antes de desistir.
 - Até 3 perguntas por vez, cada uma com 2 a 4 opções de nome curto. Não repita as opções no texto.
 - Sem ferramenta de seleção, mande uma lista numerada para ela responder com o número.
 - **Antes do vídeo, pergunte só o que falta para fazê-lo.** Se ela quer mudar algo, pergunte depois de entregar.
@@ -84,40 +85,41 @@ Primeiro **"Como você quer o vídeo?"**, junto com o link dos exemplos: https:/
 - **Com as doses:** Doses ou Mapa.
 - **Com frases:** Foco, Cartão ou Anotações.
 
-Na segunda pergunta, diga como é cada um, o tempo e quantas regiões cabem ("Contorno: linhas brancas, 15 s, sem limite de regiões"):
+Na segunda pergunta, diga como é cada um, mais ou menos o tempo e quantas regiões cabem ("Contorno: linhas brancas, uns 15 s, sem limite de regiões"):
 
 | Estilo | Como é | Tempo | Regiões |
 |---|---|---|---|
 | **Cortina** | antes e depois lado a lado, deslizando | 12 s | sem limite (não marca nada) |
 | **Rápido** | marcações na batida, sem texto | 10 s | sem limite |
 | **Contorno** | linhas brancas no rosto e uma frase | 15 s | sem limite |
-| **Foco** | abre desfocado com uma objeção e mostra o que foi feito | 20 s | até 5 |
+| **Foco** | abre desfocado com uma objeção e mostra o que foi feito, uma área por vez | 20 s | sem limite |
 | **Doses** | a dose em cima de cada área | 25 s | até 6, com a dose |
-| **Mapa** | a câmera visita cada área com a dose | 30 s | até 5, com a dose |
+| **Mapa** | a câmera visita cada área com a dose | 30 s | sem limite, com a dose |
 | **Cartão** | cartão de vidro elegante com chamada para agendar | 30 s | até 5 (3 com um ângulo só) |
 | **Anotações** | problema e solução escritos no rosto | 35 s | até 5 |
 
 Quem não sabe escolher: **Contorno** se disser as áreas, **Cortina** se só mandar fotos.
 
-### Áreas tratadas (ela digita)
+**O tempo da tabela é só uma referência.** O vídeo dura o que o caso precisar: mais áreas, vídeo maior. Nunca tire área, foto ou frase para caber no tempo do modelo. Se ela pedir um tamanho ("quero de 40 segundos"), use `--duracao 40` no `plano`.
 
-Pergunte pelos três terços do rosto, numa mensagem só e sem lista de opções. Ela escreve o que fez em cada um:
+### Áreas tratadas (seleção)
 
-> Agora me conta o que foi feito na paciente (o que não teve, é só pular):
->
-> **Terço superior:** o que foi feito? (ex.: Botox, têmporas)
-> **Terço médio:** o que foi feito? (ex.: olheira, malar, nariz)
-> **Terço inferior:** o que foi feito? (ex.: lábios, queixo, mandíbula)
+Três perguntas de uma vez, uma para cada terço do rosto, cada uma com várias respostas possíveis. No Cortina, pule.
 
-- **Estilo com limite:** acrescente "Nesse estilo cabem até 5 regiões" (o número da tabela).
-- **Doses e Mapa:** peça a dose junto ("ex.: olheira 0,5 ml por lado").
-- **Cortina:** pule esta pergunta.
+| Pergunta | Opções |
+|---|---|
+| Terço superior: o que foi feito? | Botox, Têmporas, Nada |
+| Terço médio: o que foi feito? | Olheira, Malar, Nariz, Bigode chinês |
+| Terço inferior: o que foi feito? | Lábios, Queixo, Mandíbula, Marionete |
 
-**Quantas regiões cabem.** Nos estilos com texto em cada região vale o número da tabela, e o Botox conta como uma. Passou? Pergunte (seleção): *Escolher as N principais*, *Fazer no Contorno* ou *Fazer no Rápido*, que não têm limite. Nos estilos sem texto, marque **todas** as regiões que ela disse: nunca peça para tirar.
+- Antes das perguntas, uma linha: "Marque o que foi feito em cada terço. O que não teve, é só pular." Terço sem resposta é terço sem procedimento.
+- **Doses e Mapa:** depois da seleção, ela digita só as doses: "Qual foi a dose de cada uma? Ex.: olheira 0,5 ml por lado, queixo 1 ml".
+
+**Quantas regiões cabem.** Só Anotações, Cartão e Doses têm limite (o número da tabela, e o Botox conta como uma), porque mostram todos os textos juntos. Diga o limite na linha antes das perguntas ("nesse estilo cabem até 5"). Passou? Pergunte (seleção): *Escolher as 5 principais*, *Fazer no Foco* (no Doses, *Fazer no Mapa*) ou *Fazer no Contorno*. Nos outros estilos, mostre **todas** as regiões que ela marcou: nunca peça para tirar.
 
 **Botox** (ou toxina) é a região `botox`, e aparece sempre na testa: pontinhos nos estilos de desenho (Rápido, Contorno) e a palavra "Botox" nos que têm texto. Testa, glabela e pés de galinha fazem parte dele: são uma região só, menos no Doses, quando ela dá uma dose para cada. Não peça a dose do Botox; se ela disser, use.
 
-**Nomes das áreas nos comandos:** botox, temporas, olheira, terco_medio (malar, maçã do rosto), nariz, bigode_chines, labios, queixo (mento), mandibula, marionete. Só no doses: testa, glabela, pes_de_galinha. O que não está aqui (papada, pescoço, masseter…) não tem desenho: diga numa linha que fica de fora e siga.
+**Nomes das áreas nos comandos:** botox, temporas, olheira, terco_medio (malar, maçã do rosto), nariz, bigode_chines, labios, queixo (mento), mandibula, marionete. Só no doses: testa, glabela, pes_de_galinha. **Mandíbula e queixo** já são desenhados como vão ficar (retos e projetados), e não como estão no antes. O que não está aqui (papada, pescoço, masseter…) não tem desenho: diga numa linha que fica de fora e siga.
 
 Áreas e doses vêm sempre da pessoa. São informação clínica e vão a público com o nome da clínica, então não deduza pela foto nem complete o que faltou. As pacientes já autorizaram o uso da imagem: não pergunte sobre isso.
 
@@ -164,10 +166,10 @@ A prévia é só para você: não mostre nem peça "ok". Ficou certa, siga diret
 
 - **Trocar as frases:** sugira 3 frases para ela escolher (seleção) ou digitar outra.
 - **Mudar as áreas** ou **Outro estilo:** repita a pergunta da etapa 1 e aproveite o resto.
-- **Pediu outra coisa:** faça, sem perguntar de novo o que já foi dito.
+- **Pediu outra coisa:** faça, sem perguntar de novo o que já foi dito. O estilo é o jeito de editar, não uma fôrma: tempo, frases, ordem e áreas mudam como ela quiser.
 
 Quase tudo se resolve rodando `plano` com outra opção e repetindo `previa` e `video`. Para mexer em posição, tempo ou letra, veja `references/ajustes.md`. Cada vídeo sai com um número novo, sem apagar os anteriores. Entregue e repita a pergunta do fim da etapa 5.
 
 ## Textos na tela
 
-Sem promessa de resultado e sem marca de produto (só o nome genérico do procedimento; "Botox" pode): publicidade de saúde tem regras, e quem responde é a clínica. Não troque as letras nem invente efeitos; o visual de cada estilo já foi medido e aprovado.
+Sem promessa de resultado e sem marca de produto (só o nome genérico do procedimento; "Botox" pode): publicidade de saúde tem regras, e quem responde é a clínica. Não troque as letras nem invente efeitos por conta própria: o visual de cada estilo já foi aprovado. Se ela pedir, mude.

@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
+import alvo
 import botox
 from comum import (ABERTURA_PADRAO, FONTES, H, LIMITES, W, ZONAS, entrelinha, fonte, gravar_json,
                    ler_config, ler_json, pasta_trabalho, utf8)
@@ -86,7 +87,7 @@ def geometria(area, P, lado, frente, u, frontal=False):
             g["alvo"] = o + fx * 1.4 * u + baixo * 1.6 * u
             g["alvos_extra"] = [o + fx * 1.2 * u - baixo * 1.9 * u]
     elif area == "mandibula":
-        pts = [p(i) + baixo * 0.08 * u for i in L["jaw"][1:6]]  # sempre do ângulo da mandíbula para o queixo
+        pts = alvo.mandibula(P, lado, u, False, 0.45)  # reta, como vai ficar; sempre do ângulo da mandíbula para o queixo
         g["ponto"] = pts[0]
         g["tracos"] = [pts]
         g["liga"] = pts[0]
@@ -96,6 +97,10 @@ def geometria(area, P, lado, frente, u, frontal=False):
     elif area == "queixo":
         d = p(152) + (0 if frontal else fx * 0.1 * u)
         g["ponto"] = g["liga"] = d
+        if not frontal:  # o contorno do queixo já projetado
+            linha = alvo.frente_do_queixo(P, lado, frente, u)
+            g["ponto"], g["tracos"], d = linha[2], [linha], linha[4]
+            g["liga"] = d
         g["alvo"] = d + (baixo * 2.1 * u + fx * 0.2 * u if frontal else baixo * 1.5 * u)
     elif area == "labios":
         d = p(L["mouth"]) + fx * 0.1 * u if frontal else p(0) + fx * 0.05 * u
@@ -405,6 +410,13 @@ def linha_do_tempo(n_anot, angulos, estado, curta=False, teste=False):
     return {"segmentos": seg, "anotacoes": anot, "eventos": eventos}
 
 
+def salvar(plano, a, estado, trab):
+    if a.duracao:  # o tamanho que a pessoa pediu
+        import duracao
+        duracao.ajustar(plano, duracao.segundos(a.duracao), estado)
+    gravar_json(trab / "plano.json", plano)
+
+
 def main():
     utf8()
     ap = argparse.ArgumentParser()
@@ -414,6 +426,7 @@ def main():
     ap.add_argument("--tempo", default=None)
     ap.add_argument("--final", default=None, help='"nenhum" desliga o @ da configuração')
     ap.add_argument("--curta", action="store_true")
+    ap.add_argument("--duracao", default=None, help="tamanho pedido do vídeo, em segundos (sem ele, o que o caso precisar)")
     ap.add_argument("--procedimento", action="store_true")
     ap.add_argument("--efeito", action="store_true")
     # estilo "mapa" (mapa de tratamento)
@@ -451,11 +464,11 @@ def main():
         maximo = 3 if a.estilo == "cartao" and len(estado["ordem_angulos"]) == 1 else LIMITES[a.estilo]
         if n > maximo:
             sys.exit(f"LIMITE: o estilo {a.estilo} mostra no máximo {maximo} regiões" + (" com um ângulo só" if maximo == 3 else "")
-                     + f", e vieram {n}. Pergunte quais ficam, ou use rapido, contorno ou cortina, que não têm limite.")
+                     + f", e vieram {n}. Pergunte quais ficam, ou use rapido, contorno, foco ou mapa, que não têm limite.")
     if a.estilo == "cortina":
         from cortina import montar as montar_cortina
         plano = montar_cortina(estado, a, cfg)
-        gravar_json(trab / "plano.json", plano)
+        salvar(plano, a, estado, trab)
         estado.setdefault("etapas", {})["plano"] = "feito"
         gravar_json(trab / "estado.json", estado)
         e = plano["eventos"]
@@ -477,7 +490,7 @@ def main():
     if a.estilo == "doses":
         from doses import montar as montar_doses
         plano = montar_doses(estado, a, cfg)
-        gravar_json(trab / "plano.json", plano)
+        salvar(plano, a, estado, trab)
         estado.setdefault("etapas", {})["plano"] = "feito"
         gravar_json(trab / "estado.json", estado)
         print(f"plano (doses): {len(plano['areas'])} áreas em {plano['angulos'][0]}, doses de {plano['eventos']['doses']:.2f} s "
@@ -499,7 +512,7 @@ def main():
     if a.estilo == "foco":
         from foco import montar as montar_foco
         plano = montar_foco(estado, a, cfg)
-        gravar_json(trab / "plano.json", plano)
+        salvar(plano, a, estado, trab)
         estado.setdefault("etapas", {})["plano"] = "feito"
         gravar_json(trab / "estado.json", estado)
         e = plano["eventos"]
@@ -521,7 +534,7 @@ def main():
     if a.estilo == "cartao":
         from cartao import montar as montar_cartao
         plano = montar_cartao(estado, a, cfg)
-        gravar_json(trab / "plano.json", plano)
+        salvar(plano, a, estado, trab)
         estado.setdefault("etapas", {})["plano"] = "feito"
         gravar_json(trab / "estado.json", estado)
         print(f"plano (cartao): {len(plano['areas'])} áreas em {', '.join(plano['angulos'])}, {plano['eventos']['fim']:.1f} s"
@@ -534,7 +547,7 @@ def main():
     if a.estilo == "contorno":
         from contorno import montar as montar_contorno
         plano = montar_contorno(estado, a, cfg)
-        gravar_json(trab / "plano.json", plano)
+        salvar(plano, a, estado, trab)
         estado.setdefault("etapas", {})["plano"] = "feito"
         gravar_json(trab / "estado.json", estado)
         print(f"plano (contorno): {len(plano['areas'])} áreas em {plano['angulos'][0]}, corte em {plano['eventos']['corte']:.2f} s, "
@@ -549,7 +562,7 @@ def main():
     if a.estilo == "rapido":
         from rapido import montar as montar_rapido
         plano = montar_rapido(estado, a, cfg)
-        gravar_json(trab / "plano.json", plano)
+        salvar(plano, a, estado, trab)
         estado.setdefault("etapas", {})["plano"] = "feito"
         gravar_json(trab / "estado.json", estado)
         print(f"plano (rapido): {len(plano['areas'])} áreas em {plano['angulos'][0]}, {plano['eventos']['fim']:.1f} s"
@@ -562,7 +575,7 @@ def main():
     if a.estilo == "mapa":
         from mapa import montar
         plano = montar(estado, a, cfg)
-        gravar_json(trab / "plano.json", plano)
+        salvar(plano, a, estado, trab)
         estado.setdefault("etapas", {})["plano"] = "feito"
         gravar_json(trab / "estado.json", estado)
         print(f"plano (mapa): {len(plano['regioes'])} regiões em {plano['angulos'][0]}, {plano['eventos']['fim']:.1f} s, revelação em {plano['eventos']['revelacao']:.2f} s")
@@ -764,7 +777,7 @@ def main():
              "segmentos": tl["segmentos"], "eventos": tl["eventos"],
              "musica_embutida": bool(estado.get("musica")) and estado["musica"].get("origem") != "app",
              "avisos": avisos}
-    gravar_json(trab / "plano.json", plano)
+    salvar(plano, a, estado, trab)
     estado.setdefault("etapas", {})["plano"] = "feito"
     gravar_json(trab / "estado.json", estado)
     e = tl["eventos"]

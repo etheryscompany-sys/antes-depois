@@ -51,8 +51,9 @@ def entrelinha(papel):
     return FONTES[papel][1] * ENTRELINHA.get(papel, 1.15)
 
 
-# Máximo de regiões nos estilos que escrevem em cada uma; nos outros (rapido, contorno, cortina) não há limite.
-LIMITES = {"anotacoes": 5, "cartao": 5, "foco": 5, "mapa": 5, "doses": 6}
+# Máximo de regiões nos estilos que mostram todos os textos juntos na tela. Nos que mostram uma área por vez
+# (mapa, foco, rapido) ou não escrevem nelas (contorno, cortina) não há limite.
+LIMITES = {"anotacoes": 5, "cartao": 5, "doses": 6}
 
 # Zonas que a interface do Reels cobre (x0, y0, x1, y1 em fração da tela).
 ZONAS = [

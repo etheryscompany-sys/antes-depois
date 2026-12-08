@@ -652,7 +652,7 @@ def desenhar_anotacoes(plano, chave, claros):
         for tr in an["tracos"]:
             dens = suavizar(tr)
             linha(d, parcial(dens, f_tr), TRACO)
-            if f_tr >= 1 and an.get("seta", an["area"] != "mandibula"):
+            if f_tr >= 1 and an.get("seta", an["area"] not in ("mandibula", "queixo", "labios_queixo")):
                 ponta(d, dens, SETA)
         pontinhos(d, an.get("pontos", []), f_tr, an.get("raio", PONTO))
         for ex in an.get("extras", []):  # pontos extras da mesma anotação (ex.: lábios e queixo)

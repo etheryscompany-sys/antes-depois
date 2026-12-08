@@ -48,7 +48,7 @@ def contorno_branco(areas, P, u):
     if not com_linha:
         return botox.itens(P, u)
     area = "mandibula" if "mandibula" in areas else com_linha[0]
-    g = geometria_regiao(area, P, lado, fx, u, frontal)
+    g = geometria_regiao(area, P, lado, fx, u, frontal, depois=True)
     linhas = g["contornos"] or [{"pontos": pl, "fechado": True} for pl in g["preenchimentos"]]
     out = []
     for c in linhas:

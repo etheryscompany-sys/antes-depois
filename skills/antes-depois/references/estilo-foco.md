@@ -3,7 +3,7 @@
 A objeção aparece entre aspas sobre o rosto desfocado, a imagem entra em foco com a resposta, e a câmera mostra o que foi feito em cada área até fundir no depois. Cerca de 20 s.
 
 ## O que precisa
-- **Até 5 regiões.** O Botox são pontinhos e a palavra na testa.
+- **Todas as regiões que ela fez**, sem limite: cada uma aparece separada, e o vídeo cresce junto. O Botox são pontinhos e a palavra na testa.
 - Objeção, resposta e rótulos já vêm prontos: "Não faz harmonização facial, vai acabar com a sua beleza", "Não quando é feito com ✨ESTRATÉGIA✨", "Levantamos / o malar".
 
 ## Plano

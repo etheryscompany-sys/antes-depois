@@ -10,6 +10,7 @@ import re
 
 import numpy as np
 
+import alvo
 import botox
 from comum import FONTES, H, W, ZONAS, fonte
 from plano import FEICOES, LADO, OVAL, caixa_texto, curva, encaixe, lerp, posicionar, sobrepoe
@@ -76,7 +77,7 @@ def lado_frente(P):
     desvio = P[1, 0] - centro_x
     u = np.linalg.norm(P[10, :2] - P[152, :2]) * 0.1
     frente = 1.0 if desvio >= 0 else -1.0
-    frontal = abs(desvio) < 0.25 * u
+    frontal = abs(desvio) < 0.5 * u
     if frontal:
         lado = "R" if P[234, 0] < P[454, 0] else "L"
         borda = 234 if lado == "R" else 454
@@ -84,7 +85,7 @@ def lado_frente(P):
     return lado, frente, frontal, u
 
 
-def geometria_regiao(area, P, lado, fx, u, frontal=False):
+def geometria_regiao(area, P, lado, fx, u, frontal=False, depois=False):
     """Elementos da região no espaço do quadro 1080x1920: preenchimentos, contornos, vetores e dose."""
     L = LADO[lado]
     p = lambda i: P[i, :2].copy()
@@ -121,16 +122,19 @@ def geometria_regiao(area, P, lado, fx, u, frontal=False):
         g["vetores"] = [[boca - F * k * 0.3 * u + B * 0.7 * u, boca - F * k * 0.3 * u - B * 0.1 * u] for k in (0.6, 1.4)]
         g["dose_ponto"] = fim
     elif area == "mandibula":
-        jaw = [p(i) + B * 0.06 * u for i in L["jaw"]] + [p(148) if lado == "R" else p(377), p(152)]
+        jaw = alvo.mandibula(P, lado, u, frontal)  # reta, como vai ficar
         g["contornos"].append({"pontos": jaw, "ponto_inicio": True, "seta": True})
-        meio = jaw[len(jaw) // 2]
+        ang, base = alvo.reta_mandibula(P, lado, u)
+        meio = lerp(ang, base, 0.45)
         g["vetores"] = [[meio + F * k * 0.25 * u - B * 0.2 * u, meio + F * k * 0.25 * u - B * 1.1 * u] for k in (-1, 1)]
-        g["dose_ponto"] = jaw[1]
+        g["dose_ponto"] = jaw[len(jaw) // 3]
     elif area == "queixo":
-        g["preenchimentos"].append(expandir(hull(np.array([p(i) for i in QUEIXO])), 1.05))
-        q = p(152)
+        g["preenchimentos"].append(expandir(hull(np.array(alvo.area_do_queixo(P, QUEIXO, lado, fx, u, frontal, depois))), 1.0))
+        q, ponta = p(152), (p(152) if frontal else alvo.frente_do_queixo(P, lado, fx, u, depois)[2])
+        if not frontal:  # o contorno do queixo já projetado
+            g["contornos"].append({"pontos": alvo.frente_do_queixo(P, lado, fx, u, depois)})
         proj = B if frontal else F  # de frente, a projeção do queixo aparece para baixo
-        g["vetores"] = [[q + proj * 0.25 * u, q + proj * 1.1 * u]]
+        g["vetores"] = [[ponta + proj * 0.25 * u, ponta + proj * 1.1 * u]]
         g["dose_ponto"] = q + B * 0.3 * u + (F * 0.7 * u if frontal else 0)  # de frente, ao lado da seta
     elif area == "labios":
         boca = np.array([p(i) for i in LABIOS])
@@ -314,7 +318,7 @@ def montar(estado, a, cfg):
     trecho(t, t + periodo, ident, ident, tipo_dep, "depois", **dict(vdep))
     t += periodo
     cam_ant = ident
-    for reg in regioes[:6]:  # passeio pelo resultado: uma região por batida
+    for reg in regioes:  # passeio pelo resultado: uma região por batida
         cx, cy, s = reg["camera"]
         alvo_cam = [cx, cy, round(max(1.1, s * 0.85), 3)]
         trecho(t, t + 0.5, cam_ant, alvo_cam, tipo_dep, "depois", **dict(vdep))

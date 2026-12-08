@@ -8,6 +8,7 @@ As linhas usam a mesma anatomia dos estilos mapa e rapido.
 """
 import numpy as np
 
+import alvo
 import botox
 from comum import FONTES, H, W, fonte
 from mapa import APELIDOS_MAPA, geometria_regiao, lado_frente
@@ -48,12 +49,11 @@ def linhas_area(area, P, lado, fx, u, frontal):
             out.append({"pontos": tri, "fechado": True, "suave": False})
             continue
         if area == "queixo" and not frontal:
-            # de perfil, a frente do queixo: de baixo do lábio até o fim do queixo, encontrando a mandíbula
-            F = np.array([f_, 0.0])
-            pts = [list(np.add(p(i), F * 0.12 * u)) for i in (18, 200, 199, 175)] + [p(152)]
+            # de perfil, a frente do queixo já projetado: de baixo do lábio até encontrar a mandíbula
+            pts = [list(map(float, q)) for q in alvo.frente_do_queixo(P, ld, f_, u)]
             out.append({"pontos": pts, "fechado": False, "suave": True})
             continue
-        g = geometria_regiao(area, P, ld, f_, u, False)  # sempre a linha do lado pedido
+        g = geometria_regiao(area, P, ld, f_, u, frontal and area in ("mandibula", "queixo"))  # sempre a linha do lado pedido
         if area == "queixo":  # de frente: só abaixo do lábio de baixo
             topo = P[17, 1] + 0.3 * u
             g["preenchimentos"] = [[(q[0], max(q[1], topo)) for q in pl] for pl in g["preenchimentos"]]

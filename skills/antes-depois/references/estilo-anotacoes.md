@@ -26,7 +26,7 @@ Se o antes for vídeo, a abertura toca ao vivo e congela onde as linhas começam
 - Versão curta: congela em 2 s, até 3 anotações, até 2 ângulos.
 
 ### Anotação
-Ordem fixa: **ponto → traço que se desenha (0,7 s) → ponta de seta → setinha tracejada → texto**, que aparece de uma vez. O traço segue a anatomia (pontos do rosto). Ordem entre anotações: de cima para baixo, que dá o zigue-zague entre os lados.
+Ordem fixa: **ponto → traço que se desenha (0,7 s) → ponta de seta → setinha tracejada → texto**, que aparece de uma vez. O traço segue a anatomia (pontos do rosto); a mandíbula sai reta e, com o rosto virado, o queixo sai projetado, como vão ficar. Ordem entre anotações: de cima para baixo, que dá o zigue-zague entre os lados.
 
 ### Textos
 `[Problema].. / vamos [verbo].` — ex.: "Rosto com queda.. / vamos levantar.", "Rosto sem contorno.. / vamos definir.", "Queixo sem projeção.. / vamos projetar."
