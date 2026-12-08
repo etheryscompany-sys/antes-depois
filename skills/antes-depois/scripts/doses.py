@@ -9,20 +9,22 @@ Chamado pelo plano.py com --estilo doses. Nunca invente dose: sem dose, a área 
 """
 import numpy as np
 
+import botox
 from comum import FONTES, H, W, fonte
 from mapa import APELIDOS_MAPA, dose_padrao, lado_frente, na_tela
 from plano import FEICOES, OVAL
 
 # de cima para baixo (a ordem em que as doses entram)
-ORDEM = ["testa", "glabela", "pes_de_galinha", "temporas", "olheira", "nariz", "terco_medio", "bigode_chines",
+ORDEM = ["botox", "testa", "glabela", "pes_de_galinha", "temporas", "olheira", "nariz", "terco_medio", "bigode_chines",
          "labios", "marionete", "mandibula", "queixo"]
 PARES = {"pes_de_galinha", "temporas", "olheira", "terco_medio", "bigode_chines", "marionete", "mandibula"}
-NOMES = {"testa": "Testa", "glabela": "Glabela", "pes_de_galinha": "Pés de galinha", "temporas": "Têmporas",
+NOMES = {"botox": botox.TEXTO, "testa": "Testa", "glabela": "Glabela", "pes_de_galinha": "Pés de galinha", "temporas": "Têmporas",
          "olheira": "Olheiras", "nariz": "Nariz", "terco_medio": "Maçãs", "bigode_chines": "Bigode chinês",
          "labios": "Lábios", "marionete": "Marionete", "mandibula": "Mandíbula", "queixo": "Queixo"}
 APELIDOS = dict(APELIDOS_MAPA, **{"glabela": "glabela", "entre as sobrancelhas": "glabela", "testa": "testa",
                                   "pes de galinha": "pes_de_galinha", "pés de galinha": "pes_de_galinha",
-                                  "pes_de_galinha": "pes_de_galinha", "temporas": "temporas", "têmporas": "temporas"})
+                                  "pes_de_galinha": "pes_de_galinha", "temporas": "temporas", "têmporas": "temporas",
+                                  "toxina": "botox", "toxina botulínica": "botox", "toxina botulinica": "botox"})
 LADOS = {"R": dict(olho=[33, 133, 145], borda=127, canto=33, maca=(123, 147), ala=129, boca=61, angulo=172, face=234),
          "L": dict(olho=[263, 362, 374], borda=356, canto=263, maca=(352, 376), ala=358, boca=291, angulo=397, face=454)}
 
@@ -33,7 +35,7 @@ def ponto(area, P, ld, u):
     L = LADOS[ld]
     fora = -1.0 if p(L["borda"])[0] < p(1)[0] else 1.0  # para que lado fica a borda do rosto
     olho_y = p(L["canto"])[1]
-    if area == "testa":
+    if area in ("botox", "testa"):
         return p(151) + [0, -0.2 * u]
     if area == "glabela":
         return (p(107) + p(336)) / 2 + [0, -0.4 * u]
@@ -231,7 +233,9 @@ def montar_base(estado, a, cfg, corte_alvo=None):
     t = t_doses  # a primeira dose entra junto com a parada, na batida
     for ar in areas:
         bruto = doses.get(ar)
-        if bruto:
+        if ar == botox.AREA:
+            txt = botox.texto(bruto)
+        elif bruto:
             txt = dose_padrao(bruto) if bruto[:1].isdigit() else bruto
         else:
             txt = NOMES[ar]

@@ -3,7 +3,7 @@
 Uma frase em caixa no alto, as áreas desenhadas em branco tracejado e o depois em corte seco com a resposta. Cerca de 15 s.
 
 ## O que precisa
-- **Até 7 áreas**, sem dose.
+- **Todas as regiões que ela fez**, sem limite e sem dose. O Botox são pontinhos brancos na testa.
 - As frases já vêm prontas: "Você não precisa de muito..." e "Você só precisa de ✨mim✨".
 
 ## Plano

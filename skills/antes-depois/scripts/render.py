@@ -147,9 +147,15 @@ def reta_densa(pts):
     return np.vstack([np.linspace(a, b, 20) for a, b in zip(pts[:-1], pts[1:])])
 
 
-def bolinha(draw, p, raio=PONTO, alfa=255):
+def bolinha(draw, p, raio=PONTO, alfa=255, cor=(255, 255, 255)):
     x, y = np.array(p) * SS
-    draw.ellipse([x - raio * SS, y - raio * SS, x + raio * SS, y + raio * SS], fill=(255, 255, 255, alfa))
+    draw.ellipse([x - raio * SS, y - raio * SS, x + raio * SS, y + raio * SS], fill=(*cor, alfa))
+
+
+def pontinhos(draw, pts, f, raio, cor=(255, 255, 255)):
+    """Os pontinhos do Botox, entrando um a um da esquerda para a direita."""
+    for q in pts[:math.ceil(round(len(pts) * min(f, 1.0), 3))]:
+        bolinha(draw, q, raio, cor=cor)
 
 
 _SPRITES = {}
@@ -625,7 +631,7 @@ def estado_anotacoes(plano, t):
         if t < an["ini"]:
             chave.append(None)
             continue
-        f_tr = min(1.0, (t - an["ini"]) / DUR_TRACO) if an["tracos"] else 1.0
+        f_tr = min(1.0, (t - an["ini"]) / DUR_TRACO) if an["tracos"] or an.get("pontos") else 1.0
         ini_tc = an["ini"] + (DUR_TRACO + 0.05 if an["tracos"] else 0.1)
         dur_tc = min(0.6, max(0.3, an["texto_em"] - ini_tc - 0.05))
         f_tc = min(1.0, max(0.0, (t - ini_tc) / dur_tc)) if an["tracejado"] else 1.0
@@ -648,6 +654,7 @@ def desenhar_anotacoes(plano, chave, claros):
             linha(d, parcial(dens, f_tr), TRACO)
             if f_tr >= 1 and an.get("seta", an["area"] != "mandibula"):
                 ponta(d, dens, SETA)
+        pontinhos(d, an.get("pontos", []), f_tr, an.get("raio", PONTO))
         for ex in an.get("extras", []):  # pontos extras da mesma anotação (ex.: lábios e queixo)
             bolinha(d, ex["ponto"])
         tracejados = ([an["tracejado"]] if an["tracejado"] else []) + [ex["tracejado"] for ex in an.get("extras", []) if ex.get("tracejado")]
@@ -685,8 +692,9 @@ def misturar(frame, x0, y0, prgb, a, opac=1.0):
 def caixa_regiao(r):
     pts = [q for pl in r["preenchimentos"] for q in pl] + [q for c in r["contornos"] for q in c["pontos"]]
     pts += [q for v in r["vetores"] for q in v]
+    pts += r.get("pontos", [])
     d = r.get("dose")
-    if d:
+    if d and d["ponto"]:
         pts += [d["ponto"]] + (d["tracejado"] or [])
     pts = np.array(pts) if pts else np.array([[W / 2, H / 2]])
     x0, y0 = np.floor(pts.min(0) - 40).astype(int)
@@ -748,8 +756,9 @@ def tracos_regiao(r, caixa, f_cont, f_conn, ponto, cache):
                 ponta(d, dens, 14)
         if c.get("ponto_inicio"):
             bolinha(d, pts[0], 6)
+    pontinhos(d, [np.array(q) - off for q in r.get("pontos", [])], f_cont, r.get("raio", 8))
     dose = r.get("dose")
-    if dose and ponto:
+    if dose and ponto and dose["ponto"]:
         bolinha(d, np.array(dose["ponto"]) - off, 7)
         if dose.get("tracejado"):
             pontilhado(d, reta_densa([np.array(q) - off for q in dose["tracejado"]]), f_conn)
@@ -782,10 +791,10 @@ def aplicar_mapa(frame, plano, t, cache):
         op = 0.42 * clamp((t - a) / 0.3) * (0.62 + 0.38 * pulso) * saida
         cor = np.array(COR_AREA, np.float32) / 255
         misturar(frame, x0, y0, cor * mask[..., None], mask, op)
-    f_cont = clamp((t - a - 0.1) / 0.7) if r["contornos"] else 0.0
+    f_cont = clamp((t - a - 0.1) / 0.7) if r["contornos"] or r.get("pontos") else 0.0
     f_conn = clamp((t - a - 1.0) / 0.3) if dose else 0.0
     ponto = bool(dose) and t >= a + 1.0
-    if r["contornos"] or ponto:
+    if r["contornos"] or r.get("pontos") or ponto:
         prgb, al = tracos_regiao(r, caixa, f_cont, f_conn, ponto, cache)
         misturar(frame, x0, y0, prgb, al, saida)
     if vet is not None:
@@ -827,6 +836,9 @@ def aplicar_rapido(frame, plano, chave, cache):
                      min(W, int(pts[:, 0].max()) + 30), min(H, int(pts[:, 1].max()) + 30))
             cam, d, off = _tela_local(caixa)
             for it in g["itens"]:
+                if it.get("bolinhas"):
+                    pontinhos(d, [np.array(q) - off for q in it["pontos"]], f, it["raio"], tuple(it["cor"]))
+                    continue
                 dens = suavizar([np.array(q) - off for q in it["pontos"]], it.get("fechado", False)) if it.get("suave", True) \
                     else reta_densa([np.array(q) - off for q in (it["pontos"] + ([it["pontos"][0]] if it.get("fechado") else []))])
                 tracejar(d, dens, f, tuple(it.get("cor", (255, 255, 255))), larg=it.get("larg", 4.0), seta=it.get("seta", False),
@@ -1048,7 +1060,7 @@ def previa(trab, estado, plano):
     marc, dm = marcar_zonas(out)
     f = fonte("tempo", 0.8)
     for i, an in enumerate(plano["anotacoes"], 1):
-        ref = an["ponto"] or an["tracos"][0][0]
+        ref = an["ponto"] or (an["tracos"][0][0] if an["tracos"] else an["pontos"][0])
         x, y = ref[0] - 34, ref[1] - 34
         dm.ellipse([x - 17, y - 17, x + 17, y + 17], fill=(255, 196, 0, 255))
         dm.text((x, y), str(i), font=f, fill=(0, 0, 0, 255), anchor="mm")

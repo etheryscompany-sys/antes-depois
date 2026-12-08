@@ -3,7 +3,7 @@
 Mapa de tratamento: uma objeção abre o vídeo, a câmera visita cada região mostrando a área e a dose, e o depois é revelado no fim. Cerca de 30 s.
 
 ## O que precisa
-- **Áreas e a dose de cada uma.** Só a pessoa sabe a dose; região sem dose entra sem texto.
+- **Áreas e a dose de cada uma.** Só a pessoa sabe a dose; região sem dose entra sem texto. **Até 5 regiões.** O Botox são pontinhos e a palavra na testa, com ou sem dose.
 - O gancho tem padrão ("Drª, eu fiz … e não vi diferença..."); com `--procedimento-nome` ele cita o procedimento. A resposta padrão é "Deixa comigo!".
 - Fica melhor com vídeo do antes e do depois, porque a abertura e o passeio ganham movimento. Com fotos também funciona.
 

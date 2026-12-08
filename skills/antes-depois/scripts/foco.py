@@ -10,6 +10,7 @@ pelo plano.py com --estilo foco. As linhas usam a mesma anatomia dos estilos con
 """
 import numpy as np
 
+import botox
 from comum import FONTES, H, MARGEM_LATERAL, W, ZONAS, entrelinha, fonte
 from contorno import ORDEM, linhas_area
 from doses import deslocar_musica, escolher_virada
@@ -22,6 +23,7 @@ ESTRELA = "✨"
 # o que foi feito em cada área (texto de efeito, texto de procedimento), com os mesmos verbos dos textos
 # padrão da skill (nada de marca nem de produto); a barra separa as duas linhas, como na referência
 ROTULOS = {
+    "botox": (botox.TEXTO, botox.TEXTO),
     "temporas": ("Repomos volume|nas têmporas", "Preenchemos|as têmporas"),
     "olheira": ("Suavizamos|as olheiras", "Preenchemos|as olheiras"),
     "terco_medio": ("Levantamos|o malar", "Sustentamos|o malar"),
@@ -34,7 +36,6 @@ ROTULOS = {
 }
 DESFOQUE = 34.0      # px a 1080: o rosto vira mancha e a objeção lê bem por cima (referência: ~1/30 da largura)
 LINHA = dict(cor=(255, 255, 255), larg=3.2, traco=7.5, vao=5.5, redondo=True)  # tracinhos finos, como na referência
-MAX_AREAS = 5
 
 
 def linhas_foco(area, P, lado, fx, u, frontal):
@@ -110,15 +111,12 @@ def montar_base(estado, a, cfg, corte_alvo=None):
     avisos = []
 
     areas = [APELIDOS_MAPA.get(x.strip().lower(), x.strip().lower().replace(" ", "_")) for x in a.areas.split(",") if x.strip()]
-    areas = sorted(dict.fromkeys(areas), key=lambda x: ORDEM.index(x) if x in ORDEM else len(ORDEM))
+    areas = sorted(botox.juntar(areas), key=lambda x: ORDEM.index(x) if x in ORDEM else len(ORDEM))
     desconhecidas = [x for x in areas if x not in ROTULOS]
     if desconhecidas:
         raise SystemExit(f"área desconhecida no estilo foco: {', '.join(desconhecidas)}. Conhecidas: {', '.join(ROTULOS)}")
     if not areas:
         raise SystemExit("Informe ao menos uma área.")
-    if len(areas) > MAX_AREAS:
-        avisos.append(f"mais de {MAX_AREAS} áreas deixam o antes longo demais; foram usadas as {MAX_AREAS} primeiras de cima para baixo")
-        areas = areas[:MAX_AREAS]
     proc = bool(getattr(a, "procedimento", False))
     proprios = ler_rotulos(getattr(a, "rotulos", None))
     textos = {ar: proprios.get(ar) or ROTULOS[ar][1 if proc else 0] for ar in areas}
@@ -172,7 +170,7 @@ def montar_base(estado, a, cfg, corte_alvo=None):
     # ---------- 2) uma área por vez, com a câmera parada sobre ela ----------
     itens_base = {ar: linhas_foco(ar, PA, lado, fx, u, frontal) for ar in areas}
     centro_rosto = PA[OVAL, :2].mean(0)
-    GRANDES = {"mandibula", "temporas", "terco_medio"}  # áreas compridas pedem menos aproximação
+    GRANDES = {"mandibula", "temporas", "terco_medio", "botox"}  # áreas compridas pedem menos aproximação
 
     def cam_area(ar):
         """A câmera chega perto da área (meio caminho entre o rosto e ela), como na referência."""
@@ -207,6 +205,8 @@ def montar_base(estado, a, cfg, corte_alvo=None):
         itens = []
         for it in itens_base[ar]:
             itens.append(dict(it, pontos=[na_tela(q, cam) for q in it["pontos"]], **LINHA))
+            if it.get("bolinhas"):
+                itens[-1]["raio"] = round(it["raio"] * cam[2], 1)
         marcas.append({"ini": r2(ini + 0.06), "fim": r2(fim_h), "itens": itens, "area": ar, "crescer": 0.55})
         letreiros.append({"area": ar, "linhas": [x.strip() for x in textos[ar].split("|") if x.strip()],
                           "papel": "rotulo_foco", "ini": r2(ini + 0.5), "fim": r2(fim_h), "entra": 0.3, "sai": 0.0,
@@ -312,6 +312,11 @@ def montar_base(estado, a, cfg, corte_alvo=None):
     caixa_resp = (W * 0.08, topo_r - 10, W * 0.92, topo_r + passo * len(lr) + 10)
     for l in letreiros:
         if l.get("papel") != "rotulo_foco":
+            continue
+        if l["area"] == botox.AREA:  # a palavra na própria testa
+            cx, cy = na_tela(botox.centro_texto(PA), l["_cam"])
+            l["centro_topo"] = [cx, round(cy - FONTES["rotulo_foco"][1] * 0.55, 1)]
+            del l["_tracos"], l["_cam"]
             continue
         l["centro_topo"] = lugar_rotulo(l.pop("_tracos"), l["linhas"], PA, l.pop("_cam"), u, caixa_resp)
 

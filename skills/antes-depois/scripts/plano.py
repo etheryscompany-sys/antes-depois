@@ -16,7 +16,8 @@ from pathlib import Path
 
 import numpy as np
 
-from comum import (ABERTURA_PADRAO, FONTES, H, W, ZONAS, entrelinha, fonte, gravar_json,
+import botox
+from comum import (ABERTURA_PADRAO, FONTES, H, LIMITES, W, ZONAS, entrelinha, fonte, gravar_json,
                    ler_config, ler_json, pasta_trabalho, utf8)
 
 # Textos padrão: (problema, efeito, procedimento)
@@ -27,6 +28,7 @@ TEXTOS = {
     "queixo": ("Queixo sem projeção..", "vamos projetar.", "vamos projetar."),
     "labios": ("Lábios desidratados..", "vamos hidratar.", "vamos hidratar."),
     "bigode_chines": ("Bigode chinês marcado..", "vamos suavizar.", "vamos preencher."),
+    "marionete": ("Linhas de marionete..", "vamos suavizar.", "vamos preencher."),
     "temporas": ("Têmporas fundas..", "vamos repor volume.", "vamos preencher."),
     "nariz": ("Nariz sem harmonia..", "vamos harmonizar.", "vamos harmonizar."),
     "labios_queixo": ("Lábios e queixo..", "vamos harmonizar.", "vamos harmonizar."),
@@ -113,6 +115,15 @@ def geometria(area, P, lado, frente, u, frontal=False):
         if frontal:
             g["alvo"] = e + fx * 3.0 * u + baixo * 0.6 * u
             g["alvos_extra"] = [e + fx * 2.2 * u + baixo * 2.6 * u]
+    elif area == "marionete":
+        boca = p(L["mouth"])
+        fim = lerp(boca, p(L["jaw"][5]), 0.75)
+        g["ponto"], g["liga"] = boca, fim
+        g["tracos"] = [[boca, lerp(boca, fim, 0.5) - fx * 0.1 * u, fim]]
+        g["alvo"] = fim + baixo * 1.7 * u - fx * 0.8 * u
+        if frontal:
+            g["alvo"] = fim + fx * 2.6 * u + baixo * 1.4 * u
+            g["alvos_extra"] = [fim + fx * 3.0 * u - baixo * 0.4 * u]
     elif area == "temporas":
         t = lerp(p(L["tempora"][0]), p(L["temple"]), 0.5)
         g["ponto"] = g["liga"] = t
@@ -434,6 +445,13 @@ def main():
     a.estilo = a.estilo or cfg.get("estilo") or "anotacoes"
     if a.estilo != "cortina" and not a.areas.strip():
         sys.exit("Informe as áreas tratadas com --areas (ex.: --areas olheira,queixo).")
+    if a.estilo in LIMITES:
+        pedidas = [x.strip().lower().replace(" ", "_") for x in a.areas.split(",") if x.strip()]
+        n = len(set(pedidas) if a.estilo == "doses" else botox.juntar(pedidas))
+        maximo = 3 if a.estilo == "cartao" and len(estado["ordem_angulos"]) == 1 else LIMITES[a.estilo]
+        if n > maximo:
+            sys.exit(f"LIMITE: o estilo {a.estilo} mostra no máximo {maximo} regiões" + (" com um ângulo só" if maximo == 3 else "")
+                     + f", e vieram {n}. Pergunte quais ficam, ou use rapido, contorno ou cortina, que não têm limite.")
     if a.estilo == "cortina":
         from cortina import montar as montar_cortina
         plano = montar_cortina(estado, a, cfg)
@@ -574,9 +592,14 @@ def main():
     frontal = abs(desvio) < 0.25 * u
 
     areas = [APELIDOS.get(x.strip().lower(), x.strip().lower().replace(" ", "_")) for x in a.areas.split(",") if x.strip()]
-    areas = list(dict.fromkeys(areas))
-    if len(areas) > 6:
-        print("AVISO: mais de 6 áreas; agrupe algumas para não lotar o rosto.")
+    areas = botox.juntar(areas)
+    fixo = None
+    if botox.AREA in areas:  # Botox: pontinhos e a palavra na própria testa, sem seta; os outros textos desviam
+        areas.remove(botox.AREA)
+        larg, alt = caixa_texto([botox.TEXTO])
+        cx, cy = ajustar_zoom(botox.centro_texto(P))
+        fixo = {"caixa": (cx - larg / 2, cy - alt / 2, cx + larg / 2, cy + alt / 2),
+                "pontos": [list(np.round(ajustar_zoom(q), 1)) for q in botox.pontos(P, u)]}
     if a.curta and len(areas) > 3:
         print("AVISO: a versão curta usa até 3 anotações; ficaram as 3 primeiras da ordem.")
     # De frente há dois lados: cada área pode ser anotada à esquerda ou à direita da tela, e as setas
@@ -605,6 +628,7 @@ def main():
     oval = ajustar_zoom(P[OVAL, :2])
     fundo = Fundo(quadro, oval.mean(0) + (oval - oval.mean(0)) * 0.92)
     perto = int(3.2 * u)
+    bolinhas = [(x - 30, y - 30, x + 30, y + 30) for x, y in fixo["pontos"]] if fixo else []  # nenhum texto em cima delas
 
     def arrumar(itens):
         """Posiciona os textos de uma combinação de lados. Devolve (custo total, anotações, avisos)."""
@@ -612,8 +636,15 @@ def main():
         if a.curta:
             itens = itens[:3]
         linhas = [np.array(q) for it in itens for tr in it["tracos"] for q in tr] + [np.array(it["ponto"]) for it in itens if it["ponto"]]
+        linhas += [np.array(q) for q in fixo["pontos"]] if fixo else []
         nomes = {it["area"] for it in itens}
         caixas, saida, avs, total, pendente = [], [], [], 0.0, None  # pendente: lábios sem lugar, vai junto com o queixo
+        if fixo:
+            q = fixo["caixa"]
+            caixas.append(q)
+            saida.append({"area": botox.AREA, "texto": [botox.TEXTO], "ponto": None, "tracos": [], "tracejado": None, "extras": [],
+                          "pontos": fixo["pontos"], "raio": botox.raio(u), "liga": None,
+                          "texto_centro_topo": [round(float((q[0] + q[2]) / 2), 1), round(float(q[1]), 1)]})
         for it in itens:
             ar, texto, extras = it["area"], it["texto"], []
             if ar == "queixo" and pendente is not None:
@@ -627,11 +658,11 @@ def main():
             if frontal and ar == "mandibula":  # pode chegar na beirada do queixo: ganha altura e se separa dos outros
                 q = feicoes[-1]
                 protege = feicoes[:-1] + [(q[0] + 0.42 * (q[2] - q[0]), q[1], q[2] - 0.42 * (q[2] - q[0]), q[3])]
-            tent = [posicionar(c, larg, alt, caixas, protege, linhas, perto, fundo) for c in alvos]
+            tent = [posicionar(c, larg, alt, caixas, protege + bolinhas, linhas, perto, fundo) for c in alvos]
             idx = min(range(len(tent)), key=lambda i: tent[i][3] + 25 * i)
             pos, caixa, dist, custo = tent[idx]
             if dist >= 999:
-                pos, caixa, dist, custo = posicionar(alvos[0], larg, alt, caixas, feicoes, linhas, 480, fundo)
+                pos, caixa, dist, custo = posicionar(alvos[0], larg, alt, caixas, feicoes + bolinhas, linhas, 480, fundo)
                 custo += 400
             cobre = sum(sobrepoe(caixa, f) for f in protege) > 0.04 * larg * alt
             if ar == "labios" and "queixo" in nomes and (cobre or dist > 2.5 * u or (not frontal and idx != 0)):
@@ -660,6 +691,34 @@ def main():
                     if not any(sobrepoe(nova, o, 12) for k, o in enumerate(caixas) if k != m):
                         caixas[m], x["texto_centro_topo"] = nova, [x["texto_centro_topo"][0], saida[n]["texto_centro_topo"][1]]
                     break
+        # setinha que passaria por cima de outro texto: os dois textos trocam de lugar, se assim ela passa livre
+        def apertos():
+            return sum(ligar(x["liga"], caixas[m], u, [o for k, o in enumerate(caixas) if k != m])[1]
+                       for m, x in enumerate(saida) if x["liga"] is not None)
+        cobertos = lambda b: sum(b[0] - 10 < q[0] < b[2] + 10 and b[1] - 10 < q[1] < b[3] + 10 for q in linhas)
+        antes = apertos()
+        for m, n in itertools.combinations([k for k, x in enumerate(saida) if x["area"] != botox.AREA], 2):
+            if not antes:
+                break
+            guarda = caixas[m], caixas[n]
+            p, q = guarda
+            if min(p[2], q[2]) - max(p[0], q[0]) < 60 or max(p[1], q[1]) - min(p[3], q[3]) > 80:
+                continue  # só entre textos empilhados, um logo em cima do outro
+            troca = []
+            for eu, la in ((guarda[0], guarda[1]), (guarda[1], guarda[0])):
+                lg = eu[2] - eu[0]
+                x0 = float(np.clip((la[0] + la[2] - lg) / 2, W * MARGEM_TEXTO, W * (1 - MARGEM_TEXTO) - lg))
+                troca.append((x0, la[1], x0 + lg, la[3]))
+            caixas[m], caixas[n] = troca
+            livre = not any(sobrepoe(caixas[i], o, 12) for i in (m, n) for k, o in enumerate(caixas) if k != i)
+            livre = livre and cobertos(troca[0]) + cobertos(troca[1]) <= cobertos(p) + cobertos(q)
+            agora = apertos() if livre else antes
+            if antes and not agora:  # só vale se resolver de vez
+                antes = agora
+                for i in (m, n):
+                    saida[i]["texto_centro_topo"] = [round((caixas[i][0] + caixas[i][2]) / 2, 1), round(caixas[i][1], 1)]
+            else:
+                caixas[m], caixas[n] = guarda
         for m, x in enumerate(saida):
             liga = x.pop("liga")
             if liga is not None:
@@ -676,6 +735,7 @@ def main():
                     if novo is not None and r < ruim:
                         x["tracejado"], ruim, caixas[m] = novo, r, c
                         x["texto_centro_topo"] = [round((c0[0] + c0[2]) / 2 + dx, 1), x["texto_centro_topo"][1]]
+                total += 4 * ruim  # setinha por cima de outro texto: outra combinação de lados deve ganhar
         if pendente is not None and not any(x["area"] == "labios_queixo" for x in saida):
             avs.append("labios: ficou sem lugar e não foi juntado ao queixo; confira na prévia")
         return total, saida, avs

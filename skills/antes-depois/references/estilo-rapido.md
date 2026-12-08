@@ -3,7 +3,7 @@
 Vídeo relâmpago de uns 10 s, sem texto nem dose: uma marcação por batida, um mergulho no preto e o resultado com um clarão.
 
 ## O que precisa
-- **Até 5 áreas.**
+- **Todas as regiões que ela fez**, sem limite. O Botox são pontinhos vermelhos na testa.
 - O antes **de frente** (onde entram as marcações) e o antes e depois em **¾** (capa, resultado e tela dividida). Com um ângulo só, ele serve para tudo.
 - Pergunte uma vez se ela tem uma foto do dia do procedimento (seleção: *Tenho* ou *Não tenho*). A foto entra depois do mergulho no preto: passe em `preparar --durante`.
 

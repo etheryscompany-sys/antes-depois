@@ -428,7 +428,7 @@ def aplicar_rotulos(frame, plano, chave, quadro, cache):
             al = int(240 * saida)
             if r.get("contorno"):
                 pontilhado(d, np.array(r["contorno"]) - off, fc, e, raio=2.2, passo=8.5, alfa=al, fechado=True)
-            if fl > 0:
+            if fl > 0 and r["caminho"]:
                 ponta, direc = pontilhado(d, np.array(r["caminho"]) - off, fl, e, alfa=al)
                 seta(d, ponta, direc, e, al)
         arr = np.asarray(lay.reduce(SS), np.float32) / 255

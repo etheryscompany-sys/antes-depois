@@ -8,6 +8,7 @@ As linhas usam a mesma anatomia dos estilos mapa e rapido.
 """
 import numpy as np
 
+import botox
 from comum import FONTES, H, W, fonte
 from mapa import APELIDOS_MAPA, geometria_regiao, lado_frente
 
@@ -15,7 +16,7 @@ GANCHO_PADRAO = "Você não precisa de muito..."
 RESPOSTA_PADRAO = "Você só precisa de ✨mim✨"
 ESTRELA = "✨"
 # de cima para baixo, como na referência (olheira, malar, nariz, lábios, queixo, mandíbula)
-ORDEM = ["temporas", "olheira", "terco_medio", "nariz", "bigode_chines", "labios", "marionete", "queixo", "mandibula"]
+ORDEM = ["botox", "temporas", "olheira", "terco_medio", "nariz", "bigode_chines", "labios", "marionete", "queixo", "mandibula"]
 CENTRAIS = {"queixo", "labios", "nariz"}  # uma vez só, mesmo de frente
 CONTORNO_FECHADO = {"terco_medio", "queixo", "temporas"}  # o desenho é o contorno da área inteira
 BRANCO = (255, 255, 255)
@@ -23,6 +24,8 @@ BRANCO = (255, 255, 255)
 
 def linhas_area(area, P, lado, fx, u, frontal):
     """Linhas tracejadas brancas da área (sem setas), nos dois lados se o rosto está de frente."""
+    if area == botox.AREA:
+        return botox.itens(P, u, BRANCO)
     lados = [(lado, fx)]
     if frontal and area not in CENTRAIS:
         lados.append(("L" if lado == "R" else "R", -fx))
@@ -109,11 +112,8 @@ def montar(estado, a, cfg):
     areas = [APELIDOS_MAPA.get(x.strip().lower(), x.strip().lower().replace(" ", "_")) for x in a.areas.split(",") if x.strip()]
     if not areas:
         raise SystemExit("Informe ao menos uma área.")
-    areas = sorted(dict.fromkeys(areas), key=lambda x: ORDEM.index(x) if x in ORDEM else len(ORDEM))
-    avisos = []
-    if len(areas) > 7:
-        avisos.append("mais de 7 áreas deixam o rosto riscado demais; foram usadas as 7 primeiras de cima para baixo")
-        areas = areas[:7]
+    areas = sorted(botox.juntar(areas), key=lambda x: ORDEM.index(x) if x in ORDEM else len(ORDEM))
+    avisos = []  # sem limite: todas as regiões tratadas são desenhadas
 
     seg, marcas = [], []
 

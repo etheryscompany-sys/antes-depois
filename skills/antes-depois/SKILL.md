@@ -2,7 +2,7 @@
 name: antes-depois
 description: Cria vídeo vertical de antes e depois de harmonização facial (Reels, TikTok) em 8 estilos, com fotos ou vídeos. Use sempre que pedirem antes e depois ou vídeo do resultado de uma paciente.
 metadata:
-  version: "26"
+  version: "27"
 ---
 
 # Antes e depois
@@ -26,7 +26,7 @@ Sem o botão, basta anexar o pacote de novo quando ela quiser outro vídeo.
 
 ## Como perguntar
 
-**Pergunta com resposta previsível é de tocar, não de digitar.** Use a ferramenta de seleção da conversa: `ask_user_input_v0` no app e no site, `AskUserQuestion` no computador. A pessoa só anexa as fotos e digita o @ e as doses.
+**Pergunta com resposta previsível é de tocar, não de digitar.** Use a ferramenta de seleção da conversa: `ask_user_input_v0` no app e no site, `AskUserQuestion` no computador. A pessoa só anexa as fotos e digita o @ e o que foi feito na paciente.
 
 - Até 3 perguntas por vez, cada uma com 2 a 4 opções de nome curto. Não repita as opções no texto.
 - Sem ferramenta de seleção, mande uma lista numerada para ela responder com o número.
@@ -84,34 +84,40 @@ Primeiro **"Como você quer o vídeo?"**, junto com o link dos exemplos: https:/
 - **Com as doses:** Doses ou Mapa.
 - **Com frases:** Foco, Cartão ou Anotações.
 
-Na segunda pergunta, diga como é cada um e o tempo ("Contorno: linhas brancas, 15 s"):
+Na segunda pergunta, diga como é cada um, o tempo e quantas regiões cabem ("Contorno: linhas brancas, 15 s, sem limite de regiões"):
 
-| Estilo | Como é | Tempo | Precisa de |
+| Estilo | Como é | Tempo | Regiões |
 |---|---|---|---|
-| **Cortina** | antes e depois lado a lado, deslizando | 12 s | só as fotos |
-| **Rápido** | marcações na batida, sem texto | 10 s | até 5 áreas |
-| **Contorno** | linhas brancas no rosto e uma frase | 15 s | até 7 áreas |
-| **Foco** | abre desfocado com uma objeção e mostra o que foi feito | 20 s | até 5 áreas |
-| **Doses** | a dose em cima de cada área | 25 s | áreas e doses |
-| **Mapa** | a câmera visita cada área com a dose | 30 s | áreas e doses |
-| **Cartão** | cartão de vidro elegante com chamada para agendar | 30 s | áreas |
-| **Anotações** | problema e solução escritos no rosto | 35 s | até 6 áreas |
+| **Cortina** | antes e depois lado a lado, deslizando | 12 s | sem limite (não marca nada) |
+| **Rápido** | marcações na batida, sem texto | 10 s | sem limite |
+| **Contorno** | linhas brancas no rosto e uma frase | 15 s | sem limite |
+| **Foco** | abre desfocado com uma objeção e mostra o que foi feito | 20 s | até 5 |
+| **Doses** | a dose em cima de cada área | 25 s | até 6, com a dose |
+| **Mapa** | a câmera visita cada área com a dose | 30 s | até 5, com a dose |
+| **Cartão** | cartão de vidro elegante com chamada para agendar | 30 s | até 5 (3 com um ângulo só) |
+| **Anotações** | problema e solução escritos no rosto | 35 s | até 5 |
 
 Quem não sabe escolher: **Contorno** se disser as áreas, **Cortina** se só mandar fotos.
 
-### Áreas tratadas (seleção)
+### Áreas tratadas (ela digita)
 
-Três perguntas de uma vez, cada uma com várias respostas possíveis. Se o estilo tem limite, diga na pergunta ("até 5 no total"). No Anotações, tire Marionete.
+Pergunte pelos três terços do rosto, numa mensagem só e sem lista de opções. Ela escreve o que fez em cada um:
 
-| Pergunta | Opções |
-|---|---|
-| Olhos e bochecha | Olheira, Têmporas, Malar, Nenhuma |
-| Nariz e boca | Nariz, Bigode chinês, Lábios, Nenhuma |
-| Parte de baixo | Queixo, Mandíbula, Marionete, Nenhuma |
+> Agora me conta o que foi feito na paciente (o que não teve, é só pular):
+>
+> **Terço superior:** o que foi feito? (ex.: Botox, têmporas)
+> **Terço médio:** o que foi feito? (ex.: olheira, malar, nariz)
+> **Terço inferior:** o que foi feito? (ex.: lábios, queixo, mandíbula)
 
-Nos estilos Doses e Mapa ela digita, porque cada área vem com a dose: "Quais áreas e a dose de cada uma? Ex.: olheira 0,5 ml por lado, queixo 1 ml". No Cortina, pule.
+- **Estilo com limite:** acrescente "Nesse estilo cabem até 5 regiões" (o número da tabela).
+- **Doses e Mapa:** peça a dose junto ("ex.: olheira 0,5 ml por lado").
+- **Cortina:** pule esta pergunta.
 
-**Nomes das áreas nos comandos:** olheira, terco_medio (malar, maçã do rosto), mandibula, queixo (mento), labios, bigode_chines, temporas, nariz, marionete (menos em anotacoes). Só no doses: glabela, testa, pes_de_galinha.
+**Quantas regiões cabem.** Nos estilos com texto em cada região vale o número da tabela, e o Botox conta como uma. Passou? Pergunte (seleção): *Escolher as N principais*, *Fazer no Contorno* ou *Fazer no Rápido*, que não têm limite. Nos estilos sem texto, marque **todas** as regiões que ela disse: nunca peça para tirar.
+
+**Botox** (ou toxina) é a região `botox`, e aparece sempre na testa: pontinhos nos estilos de desenho (Rápido, Contorno) e a palavra "Botox" nos que têm texto. Testa, glabela e pés de galinha fazem parte dele: são uma região só, menos no Doses, quando ela dá uma dose para cada. Não peça a dose do Botox; se ela disser, use.
+
+**Nomes das áreas nos comandos:** botox, temporas, olheira, terco_medio (malar, maçã do rosto), nariz, bigode_chines, labios, queixo (mento), mandibula, marionete. Só no doses: testa, glabela, pes_de_galinha. O que não está aqui (papada, pescoço, masseter…) não tem desenho: diga numa linha que fica de fora e siga.
 
 Áreas e doses vêm sempre da pessoa. São informação clínica e vão a público com o nome da clínica, então não deduza pela foto nem complete o que faltou. As pacientes já autorizaram o uso da imagem: não pergunte sobre isso.
 
@@ -164,4 +170,4 @@ Quase tudo se resolve rodando `plano` com outra opção e repetindo `previa` e `
 
 ## Textos na tela
 
-Sem promessa de resultado e sem marca de produto (só o nome genérico do procedimento): publicidade de saúde tem regras, e quem responde é a clínica. Não troque as letras nem invente efeitos; o visual de cada estilo já foi medido e aprovado.
+Sem promessa de resultado e sem marca de produto (só o nome genérico do procedimento; "Botox" pode): publicidade de saúde tem regras, e quem responde é a clínica. Não troque as letras nem invente efeitos; o visual de cada estilo já foi medido e aprovado.

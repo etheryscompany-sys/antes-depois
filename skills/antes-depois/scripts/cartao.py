@@ -12,6 +12,7 @@ import math
 
 import numpy as np
 
+import botox
 from comum import FONTES, H, W, fonte
 from mapa import APELIDOS_MAPA, INFRA, LABIOS, MALAR, PALPEBRA, TEMPORA, geometria_regiao, lado_frente
 from plano import LADO
@@ -19,6 +20,7 @@ from plano import FEICOES, OVAL
 
 # rótulo do antes (o problema) e do depois (o que se vê), por área; troque com --rotulos
 ROTULOS = {
+    "botox": (botox.TEXTO, botox.TEXTO),
     "olheira": ("Olheiras profundas", "Olhar descansado"),
     "terco_medio": ("Rosto com queda", "Rosto sustentado"),
     "mandibula": ("Rosto sem contorno", "Contorno definido"),
@@ -145,7 +147,7 @@ def escolher_lugar(destino, larg, alt, lado_pref, proibidas, ocupadas, meio_x):
             custo = 6000 * sum(sobrepoe(b, f) for f in proibidas) / area
             custo += 6000 * sum(sobrepoe(b, o) for o in ocupadas) / area
             folga = (b[0] - 50, b[1] - 40, b[2] + 50, b[3] + 40)  # respiro entre rótulos
-            custo += 1500 * sum(sobrepoe(folga, o) for o in ocupadas[1:]) / area
+            custo += 4000 * sum(sobrepoe(folga, o) for o in ocupadas[1:]) / area
             if meio_x is not None and (E[0] - meio_x) * (d0[0] - meio_x) < 0:
                 custo += 5000  # de frente, a linha nunca atravessa o rosto
             for k in np.linspace(0.12, 0.88, 9):  # a linha não passa por cima de olho, nariz, boca
@@ -183,7 +185,7 @@ def montar(estado, a, cfg):
     r2 = lambda x: round(float(x), 2)
     ident = [W / 2, H / 2, 1.0]
     areas = [APELIDOS_MAPA.get(x.strip().lower(), x.strip().lower().replace(" ", "_")) for x in a.areas.split(",") if x.strip()]
-    areas = [x for x in dict.fromkeys(areas)]
+    areas = sorted(botox.juntar(areas), key=lambda x: x != botox.AREA)  # o Botox reserva a testa primeiro
     if not areas:
         raise SystemExit("Informe ao menos uma área.")
     desconhecidas = [x for x in areas if x not in ROTULOS]
@@ -238,6 +240,16 @@ def montar(estado, a, cfg):
                 capsulas.append((*cp_.min(0), *cp_.max(0)))
         t = sw + 0.95
         for ar in ars:
+            if ar == botox.AREA:  # a palavra na própria testa, sem linha
+                linhas = [textos[ar][1 if est == "depois" else 0]]
+                cx, cy = (float(v) for v in botox.centro_texto(P) + 0.2 * (P[10, :2] - P[9, :2]))
+                larg = f_rot.getlength(linhas[0])
+                ocupadas.append((cx - larg / 2 - 10, cy - alt_rot / 2 - 6, cx + larg / 2 + 10, cy + alt_rot / 2 + 6))
+                rotulos.append({"ini": r2(t), "texto_em": r2(t + 0.3), "area": ar, "linhas": linhas, "ancora": [round(cx, 1), round(cy, 1)],
+                                "contorno": None, "caminho": [], "texto_centro_topo": [round(cx, 1), round(cy - alt_rot / 2, 1)],
+                                "alinhar": "centro"})
+                t = apos(t + 0.75, t + 1.15, t + 0.85)
+                continue
             g = geometria_regiao(ar, P, lado, fx, u, frontal)
             ancora = ponto_da_area(ar, P, lado, u, g, c)
             texto = textos[ar][1 if est == "depois" else 0]

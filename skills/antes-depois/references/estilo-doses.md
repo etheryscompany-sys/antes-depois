@@ -4,12 +4,12 @@ As doses aparecem em cima de cada área do rosto inteiro, e o depois entra no mo
 
 ## O que precisa
 - O antes **de frente**. O ¾, se houver, entra depois.
-- **As áreas e a dose de cada uma.** "Por lado" faz a dose aparecer dos dois lados ("olheira=0,5 ml por lado"); sem isso, uma quantidade aparece uma vez só. Um nome no lugar da dose também vale ("glabela=Toxina", sem marca) e vai nos dois lados.
-- Áreas extras deste estilo: glabela, testa, pés de galinha.
+- **As áreas e a dose de cada uma.** "Por lado" faz a dose aparecer dos dois lados ("olheira=0,5 ml por lado"); sem isso, uma quantidade aparece uma vez só. Um nome no lugar da dose também vale ("labios=Hidratação", sem marca) e vai nos dois lados.
+- **Até 6 regiões.** `botox` vira a palavra "Botox" na testa, e não precisa de dose ("botox=20 UI" mostra "Botox 20 UI"). Se ela der uma dose para cada ponto, use glabela, testa e pés de galinha separados.
 
 ## Plano
 ```
-plano <caso> --estilo doses --areas glabela,olheira,queixo --doses "glabela=Toxina; olheira=0,5 ml por lado; queixo=1 ml" --final "@clinica"
+plano <caso> --estilo doses --areas botox,olheira,queixo --doses "olheira=0,5 ml por lado; queixo=1 ml" --final "@clinica"
 ```
 Opcional: `--virada B` para o depois cair em outro momento da música (veja `_CLAUDE/folha_musica.png`).
 

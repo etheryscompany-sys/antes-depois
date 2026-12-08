@@ -8,6 +8,7 @@ como contorno tracejado (não mais triângulos e retângulos genéricos: correç
 """
 import numpy as np
 
+import botox
 from comum import H, W
 from mapa import APELIDOS_MAPA, geometria_regiao, lado_frente
 from plano import OVAL, encaixe
@@ -18,6 +19,8 @@ CENTRAIS = {"queixo", "labios", "nariz"}  # uma vez só, mesmo de frente
 
 def itens_area(area, P, lado, fx, u, frontal):
     """Contornos tracejados (vermelho) e vetores (branco) da área, nos dois lados se o rosto está de frente."""
+    if area == botox.AREA:
+        return botox.itens(P, u, VERMELHO), []
     lados = [(lado, fx)]
     if frontal and area not in CENTRAIS and area != "olheira":
         lados.append(("L" if lado == "R" else "R", -fx))
@@ -41,7 +44,10 @@ def itens_area(area, P, lado, fx, u, frontal):
 def contorno_branco(areas, P, u):
     """Contorno do depois (capa e cena do resultado): a mandíbula, se tratada; senão a primeira área."""
     lado, fx, frontal, _ = lado_frente(P)
-    area = "mandibula" if "mandibula" in areas else areas[0]
+    com_linha = [x for x in areas if x != botox.AREA]
+    if not com_linha:
+        return botox.itens(P, u)
+    area = "mandibula" if "mandibula" in areas else com_linha[0]
     g = geometria_regiao(area, P, lado, fx, u, frontal)
     linhas = g["contornos"] or [{"pontos": pl, "fechado": True} for pl in g["preenchimentos"]]
     out = []
@@ -71,10 +77,7 @@ def montar(estado, a, cfg):
     areas = [APELIDOS_MAPA.get(x.strip().lower(), x.strip().lower().replace(" ", "_")) for x in a.areas.split(",") if x.strip()]
     if not areas:
         raise SystemExit("Informe ao menos uma área.")
-    avisos = []
-    if len(areas) > 5:
-        avisos.append("mais de 5 áreas deixam o vídeo longo para este estilo; foram usadas as 5 primeiras")
-        areas = areas[:5]
+    areas, avisos = botox.juntar(areas), []  # sem limite: todas as regiões tratadas são marcadas
 
     seg, marcas = [], []
 

@@ -10,6 +10,7 @@ import re
 
 import numpy as np
 
+import botox
 from comum import FONTES, H, W, ZONAS, fonte
 from plano import FEICOES, LADO, OVAL, caixa_texto, curva, encaixe, lerp, posicionar, sobrepoe
 
@@ -21,7 +22,7 @@ TEMPORA = {"R": [54, 68, 104, 21, 71, 139, 162, 127], "L": [284, 298, 333, 251, 
 QUEIXO = [152, 148, 176, 149, 150, 377, 400, 378, 379, 18, 200, 199, 175, 83, 313, 84, 314, 17]
 LABIOS = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146]
 DORSO = [168, 6, 197, 195, 5, 4, 1]
-AREAS_MAPA = ["olheira", "terco_medio", "bigode_chines", "marionete", "mandibula", "queixo", "labios", "temporas", "nariz"]
+AREAS_MAPA = ["botox", "olheira", "terco_medio", "bigode_chines", "marionete", "mandibula", "queixo", "labios", "temporas", "nariz"]
 APELIDOS_MAPA = {"marionete": "marionete", "linha de marionete": "marionete", "malar": "terco_medio", "maçã": "terco_medio",
                  "maca": "terco_medio", "terço médio": "terco_medio", "terco medio": "terco_medio", "olheiras": "olheira",
                  "lábios": "labios", "labio": "labios", "contorno": "mandibula", "mandíbula": "mandibula",
@@ -143,6 +144,8 @@ def geometria_regiao(area, P, lado, fx, u, frontal=False):
     elif area == "nariz":
         g["contornos"].append({"pontos": [p(i) for i in DORSO], "ponto_inicio": True})
         g["dose_ponto"], g["dose_dir"] = p(1), F
+    elif area == botox.AREA:
+        g["pontos"], g["texto_centro"] = [np.array(q) for q in botox.pontos(P, u)], botox.centro_texto(P)
     else:
         raise SystemExit(f"área desconhecida no estilo mapa: {area}. Conhecidas: {', '.join(AREAS_MAPA)}")
     return g
@@ -151,11 +154,12 @@ def geometria_regiao(area, P, lado, fx, u, frontal=False):
 def camera_da(g, u, texto_larg):
     pts = [q for pl in g["preenchimentos"] for q in pl] + [q for c in g["contornos"] for q in c["pontos"]]
     pts += [q for v in g["vetores"] for q in v] + ([g["dose_ponto"] + g["dose_dir"] * 2.2 * u] if g["dose_ponto"] is not None else [])
+    pts += list(g.get("pontos", []))
     pts = np.array(pts)
     x0, y0 = pts.min(0)
     x1, y1 = pts.max(0)
     bw, bh = max(x1 - x0, 1) * 1.35 + texto_larg * 0.4, max(y1 - y0, 1) * 1.35
-    s = float(np.clip(min(0.7 * W / bw, 0.55 * H / bh), 1.15, 2.2))
+    s = float(np.clip(min(0.7 * W / bw, 0.55 * H / bh), 1.15, 1.5 if g.get("pontos") else 2.2))  # na testa, sem perder os olhos de vista
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     cx = float(np.clip(cx, W / (2 * s), W - W / (2 * s)))
     cy = float(np.clip(cy, H / (2 * s), H - H / (2 * s)))
@@ -187,8 +191,14 @@ def montar(estado, a, cfg):
         if "=" in item:
             k, v = item.split("=", 1)
             k = k.strip().lower()
-            doses[APELIDOS_MAPA.get(k, k.replace(" ", "_"))] = dose_padrao(v)
+            if botox.e_botox(k):
+                doses[botox.AREA] = v.strip()
+            else:
+                doses[APELIDOS_MAPA.get(k, k.replace(" ", "_"))] = dose_padrao(v)
     areas = [APELIDOS_MAPA.get(x.strip().lower(), x.strip().lower().replace(" ", "_")) for x in a.areas.split(",") if x.strip()]
+    areas = botox.juntar(areas)
+    if botox.AREA in areas:
+        doses[botox.AREA] = botox.texto(doses.get(botox.AREA))
     avisos = [f"{ar}: sem dose informada (a região entra sem texto)" for ar in areas if ar not in doses]
 
     seg, regioes, letreiros = [], [], []
@@ -243,9 +253,15 @@ def montar(estado, a, cfg):
         reg = {"area": ar, "camera": cam, "chegada": r2(chegada),
                "preenchimentos": [[na_tela(q, cam) for q in pl] for pl in g["preenchimentos"]],
                "contornos": [dict(c, pontos=[na_tela(q, cam) for q in c["pontos"]]) for c in g["contornos"]],
-               "vetores": [[na_tela(v[0], cam), na_tela(v[1], cam)] for v in g["vetores"]], "dose": None}
+               "vetores": [[na_tela(v[0], cam), na_tela(v[1], cam)] for v in g["vetores"]], "dose": None,
+               "pontos": [na_tela(q, cam) for q in g.get("pontos", [])], "raio": round(botox.raio(u) * cam[2], 1)}
         fim_reg = chegada + 3.0
-        if texto and g["dose_ponto"] is not None:
+        if texto and g.get("texto_centro") is not None:  # Botox: a palavra na própria testa, sem seta
+            cx, cy = na_tela(g["texto_centro"], cam)
+            digitar = chegada + 1.0
+            reg["dose"] = {"ponto": None, "tracejado": None, "texto": texto, "digitar_em": r2(digitar),
+                           "texto_centro_topo": [cx, round(cy - FONTES["dose"][1] * 0.6, 1)]}
+        elif texto and g["dose_ponto"] is not None:
             dp = np.array(na_tela(g["dose_ponto"], cam))
             d = np.array(g["dose_dir"], float)
             conn_fim = dp + d * 1.0 * u * cam[2]
