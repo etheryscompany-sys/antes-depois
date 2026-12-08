@@ -9,7 +9,7 @@ Vídeo relâmpago de uns 10 s, sem texto nem dose: uma marcação por batida, um
 
 ## Plano
 ```
-plano <caso> --estilo rapido --areas terco_medio,olheira,queixo --final "@clinica"
+plano <caso> --estilo rapido --areas terco_medio,olheira,queixo --final "@perfil"
 ```
 
 ## Conferir na prévia

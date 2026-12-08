@@ -143,6 +143,15 @@ def geometria(area, P, lado, frente, u, frontal=False):
             g["alvo"] = n + fx * 4.2 * u - baixo * 0.4 * u
     else:
         raise SystemExit(f"área desconhecida: {area}. Conhecidas: {', '.join(TEXTOS)}")
+    centro = alvo.queixa(area, P, lado, frente, u, frontal)
+    if centro is not None:  # só sinaliza o ponto, sem desenhar o que foi tratado (pedido do dono, 08/12)
+        g["ponto"] = g["liga"] = centro
+        perto = {"olheira": centro - fx * 4.2 * u - baixo * 1.8 * u, "terco_medio": centro - fx * 3.4 * u - baixo * 0.4 * u, "mandibula": centro + baixo * 1.9 * u,
+                 "bigode_chines": centro + baixo * 4.2 * u - fx * 1.2 * u}
+        if not frontal and area in perto:
+            g["alvos_extra"] = [g["alvo"]] + g.get("alvos_extra", [])
+            g["alvo"] = perto[area]
+    g["tracos"] = []
     return g
 
 
@@ -242,12 +251,15 @@ def posicionar(alvo, larg, alt, outras, feicoes, linhas_pts, raio=480, fundo=Non
     return [round((b[0] + b[2]) / 2, 1), round(b[1], 1)], b, float(dist[i]), float(custo[i])
 
 
-def ligar(o, caixa, u, outras=()):
+def ligar(o, caixa, u, outras=(), evita=()):
     """Setinha pontilhada da anotação até o texto: em degrau quando o texto está acima ou abaixo (como no
-    modelo), reta quando está ao lado, desviando dos outros textos. Texto encostado não precisa de seta."""
+    modelo), reta quando está ao lado, desviando dos outros textos e, em evita, de olhos, nariz e boca. Texto
+    encostado não precisa de seta."""
     x0, y0, x1, y1 = caixa
     o = np.array(o, float)
-    alvo = np.array([np.clip(o[0], x0 + 30, x1 - 30), np.clip(o[1], y0, y1)])
+    folga = 0 if y0 <= o[1] <= y1 else 30  # texto ao lado: a seta para na beirada dele
+    alvo = np.array([np.clip(o[0], x0 + folga, x1 - folga), np.clip(o[1], y0, y1)])
+    evita = [b for b in evita if not (b[0] < o[0] < b[2] and b[1] < o[1] < b[3])]
     v = alvo - o
     n = np.linalg.norm(v)
     if n < 0.45 * u:
@@ -265,6 +277,8 @@ def ligar(o, caixa, u, outras=()):
                     meio = ini[1] + (fim_y - ini[1]) * k
                     caminhos.append([ini, np.array([ini[0], meio]), np.array([x, meio]), np.array([x, fim_y])])
         caminhos = caminhos[1:] + caminhos[:1]
+    if o[1] < y0 or o[1] > y1:
+        fim_y = alvo[1] - (np.sign(v[1]) or 1.0) * 14
         vaos = [x for b in outras for x in (b[0] - 24, b[2] + 24) if x0 + 30 <= x <= x1 - 30]  # os vãos entre os textos
         for x in [*vaos, *np.linspace(x0 + 30, x1 - 30, 7)]:  # sem lugar para o degrau: sai de lado e desce (ou sobe) reto
             if abs(x - o[0]) > 0.4 * u:
@@ -273,7 +287,8 @@ def ligar(o, caixa, u, outras=()):
     def aperto(c):
         pts = np.vstack([np.linspace(a, b, max(2, int(np.linalg.norm(b - a) / 4))) for a, b in zip(c[:-1], c[1:])])
         return sum(((pts[:, 0] > b[0] - 20) & (pts[:, 0] < b[2] + 20) & (pts[:, 1] > b[1] - 8) & (pts[:, 1] < b[3] + 8)).sum()
-                   for b in outras)
+                   for b in outras) + sum(((pts[:, 0] > b[0]) & (pts[:, 0] < b[2]) & (pts[:, 1] > b[1]) & (pts[:, 1] < b[3])).sum()
+                                          for b in evita)
     melhor = min(range(len(caminhos)), key=lambda i: (aperto(caminhos[i]), i))
     return [list(np.round(q, 1)) for q in caminhos[melhor]], int(aperto(caminhos[melhor]))
 
@@ -473,7 +488,7 @@ def main():
         gravar_json(trab / "estado.json", estado)
         e = plano["eventos"]
         print(f"plano (cortina): {plano['angulos'][0]}, depois em {e['corte']:.2f} s, comparação em {e['volta']:.2f} s, "
-              f"desliza em {e['desliza']:.2f} s, {e['fim']:.1f} s")
+              f"{e['fim']:.1f} s")
         if plano.get("virada") is not None:
             ini = plano["musica_inicio"]
             print(f"  o depois aparece na virada da música ({plano['virada']:.1f} s da faixa): a música começa em "
@@ -643,11 +658,15 @@ def main():
     perto = int(3.2 * u)
     bolinhas = [(x - 30, y - 30, x + 30, y + 30) for x, y in fixo["pontos"]] if fixo else []  # nenhum texto em cima delas
 
-    def arrumar(itens):
-        """Posiciona os textos de uma combinação de lados. Devolve (custo total, anotações, avisos)."""
+    rosto = feicoes[:4]  # olhos, nariz e boca: a setinha não passa por cima
+
+    def arrumar(itens, primeiro=None):
+        """Posiciona os textos de uma combinação de lados (primeiro: qual escolhe o lugar antes dos outros).
+        Devolve (custo total, anotações, avisos)."""
         itens = sorted(itens, key=lambda it: it["ordem"])  # de cima para baixo: dá o zigue-zague do modelo
         if a.curta:
             itens = itens[:3]
+        itens = sorted(itens, key=lambda it: it["area"] != primeiro)
         linhas = [np.array(q) for it in itens for tr in it["tracos"] for q in tr] + [np.array(it["ponto"]) for it in itens if it["ponto"]]
         linhas += [np.array(q) for q in fixo["pontos"]] if fixo else []
         nomes = {it["area"] for it in itens}
@@ -655,7 +674,7 @@ def main():
         if fixo:
             q = fixo["caixa"]
             caixas.append(q)
-            saida.append({"area": botox.AREA, "texto": [botox.TEXTO], "ponto": None, "tracos": [], "tracejado": None, "extras": [],
+            saida.append({"area": botox.AREA, "texto": [botox.TEXTO], "ponto": None, "tracos": [], "tracejado": None, "extras": [], "ordem": -1.0,
                           "pontos": fixo["pontos"], "raio": botox.raio(u), "liga": None,
                           "texto_centro_topo": [round(float((q[0] + q[2]) / 2), 1), round(float(q[1]), 1)]})
         for it in itens:
@@ -672,7 +691,8 @@ def main():
                 q = feicoes[-1]
                 protege = feicoes[:-1] + [(q[0] + 0.42 * (q[2] - q[0]), q[1], q[2] - 0.42 * (q[2] - q[0]), q[3])]
             tent = [posicionar(c, larg, alt, caixas, protege + bolinhas, linhas, perto, fundo) for c in alvos]
-            idx = min(range(len(tent)), key=lambda i: tent[i][3] + 25 * i)
+            passa = [ligar(it["liga"], q[1], u, caixas, rosto)[1] for q in tent]
+            idx = min(range(len(tent)), key=lambda i: tent[i][3] + 25 * i + 3 * passa[i])
             pos, caixa, dist, custo = tent[idx]
             if dist >= 999:
                 pos, caixa, dist, custo = posicionar(alvos[0], larg, alt, caixas, feicoes + bolinhas, linhas, 480, fundo)
@@ -694,7 +714,7 @@ def main():
                 avs.append(f"{ar}: o texto ficou longe da anotação ({dist:.0f} px); confira na prévia")
             total += custo
             saida.append({"area": ar, "texto": texto, "ponto": it["ponto"], "tracos": it["tracos"], "tracejado": None,
-                          "extras": extras, "texto_centro_topo": pos, "liga": it["liga"]})
+                          "extras": extras, "texto_centro_topo": pos, "liga": it["liga"], "ordem": it["ordem"]})
         # textos quase na mesma altura ficam na mesma linha
         for m, x in enumerate(saida):
             for n in range(m):
@@ -736,7 +756,7 @@ def main():
             liga = x.pop("liga")
             if liga is not None:
                 outras, c0 = [o for k, o in enumerate(caixas) if k != m], caixas[m]
-                x["tracejado"], ruim = ligar(liga, c0, u, outras)
+                x["tracejado"], ruim = ligar(liga, c0, u, outras, rosto)
                 for dx in (-30, 30, -60, 60, -90, 90, -120, 120):  # setinha espremida entre textos: o texto anda um pouco
                     if not ruim:
                         break
@@ -744,13 +764,14 @@ def main():
                     if (c[0] < W * MARGEM_TEXTO or c[2] > W * (1 - MARGEM_TEXTO) or any(sobrepoe(c, o, 12) for o in outras)
                             or any(sobrepoe(c, z) for z in ((zx0 * W, zy0 * H, zx1 * W, zy1 * H) for zx0, zy0, zx1, zy1 in ZONAS))):
                         continue
-                    novo, r = ligar(liga, c, u, outras)
+                    novo, r = ligar(liga, c, u, outras, rosto)
                     if novo is not None and r < ruim:
                         x["tracejado"], ruim, caixas[m] = novo, r, c
                         x["texto_centro_topo"] = [round((c0[0] + c0[2]) / 2 + dx, 1), x["texto_centro_topo"][1]]
-                total += 4 * ruim  # setinha por cima de outro texto: outra combinação de lados deve ganhar
+                total += 12 * ruim  # setinha por cima de outro texto: outra combinação de lados deve ganhar
         if pendente is not None and not any(x["area"] == "labios_queixo" for x in saida):
             avs.append("labios: ficou sem lugar e não foi juntado ao queixo; confira na prévia")
+        saida.sort(key=lambda x: x.pop("ordem"))
         return total, saida, avs
 
     melhor = None
@@ -765,9 +786,11 @@ def main():
             extra = 70 * sum(x == y for x, y in zip(seq, seq[1:]))
         else:
             extra = 0
-        res = arrumar(itens)
-        if melhor is None or res[0] + extra < melhor[0]:
-            melhor = (res[0] + extra,) + res[1:]
+        for primeiro in [None] + ([ar for ar in areas if ar != "queixo" or "labios" not in areas] if len(lados) == 1
+                                    else ["queixo"] if "queixo" in areas and "labios" not in areas else []):
+            res = arrumar(itens, primeiro)
+            if melhor is None or res[0] + extra < melhor[0]:
+                melhor = (res[0] + extra,) + res[1:]
     _, anotacoes, avisos = melhor
     tl = linha_do_tempo(len(anotacoes), angulos, estado, curta=a.curta)
     for an, tm in zip(anotacoes, tl["anotacoes"]):

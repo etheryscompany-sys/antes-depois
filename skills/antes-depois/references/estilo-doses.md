@@ -9,7 +9,7 @@ As doses aparecem em cima de cada área do rosto inteiro, e o depois entra no mo
 
 ## Plano
 ```
-plano <caso> --estilo doses --areas botox,olheira,queixo --doses "olheira=0,5 ml por lado; queixo=1 ml" --final "@clinica"
+plano <caso> --estilo doses --areas botox,olheira,queixo --doses "olheira=0,5 ml por lado; queixo=1 ml" --final "@perfil"
 ```
 Opcional: `--virada B` para o depois cair em outro momento da música (veja `_CLAUDE/folha_musica.png`).
 

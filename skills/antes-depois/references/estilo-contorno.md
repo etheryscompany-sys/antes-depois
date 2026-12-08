@@ -8,7 +8,7 @@ Uma frase em caixa no alto, as áreas desenhadas em branco tracejado e o depois 
 
 ## Plano
 ```
-plano <caso> --estilo contorno --areas olheira,terco_medio,mandibula --final "@clinica"
+plano <caso> --estilo contorno --areas olheira,terco_medio,mandibula --final "@perfil"
 ```
 Opcionais: `--gancho "…"` e `--resposta "…"` (o ✨ vira uma estrelinha desenhada).
 

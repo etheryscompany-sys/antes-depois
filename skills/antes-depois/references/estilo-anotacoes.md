@@ -1,6 +1,6 @@
 # Estilo anotacoes
 
-O rosto congela, anotações de problema e solução se desenham sobre ele e o depois aparece em fusão. Cerca de 35 s com 3 ângulos, ou 15 a 20 s na versão curta.
+O rosto congela, cada queixa ganha uma bolinha com o problema e a solução escritos, e o depois aparece em fusão. Cerca de 35 s com 3 ângulos, ou 15 a 20 s na versão curta.
 
 ## O que precisa
 - **Áreas tratadas.** As anotações vão no primeiro ângulo (¾, depois frente, depois lado). **Até 5 regiões**, contando o Botox (pontinhos e a palavra na testa). De frente os textos usam os dois lados do rosto; dentro desse limite, nunca peça menos áreas nem outra foto por falta de espaço.
@@ -8,7 +8,7 @@ O rosto congela, anotações de problema e solução se desenham sobre ele e o d
 
 ## Plano
 ```
-plano <caso> --estilo anotacoes --areas olheira,mandibula,queixo --final "@clinica"
+plano <caso> --estilo anotacoes --areas olheira,mandibula,queixo --final "@perfil"
 ```
 Opcionais: `--abertura "frase"`, `--tempo "21 dias depois"`, `--curta`, `--procedimento` (textos falam do procedimento, e não do efeito).
 
@@ -26,7 +26,7 @@ Se o antes for vídeo, a abertura toca ao vivo e congela onde as linhas começam
 - Versão curta: congela em 2 s, até 3 anotações, até 2 ângulos.
 
 ### Anotação
-Ordem fixa: **ponto → traço que se desenha (0,7 s) → ponta de seta → setinha tracejada → texto**, que aparece de uma vez. O traço segue a anatomia (pontos do rosto); a mandíbula sai reta e, com o rosto virado, o queixo sai projetado, como vão ficar. Ordem entre anotações: de cima para baixo, que dá o zigue-zague entre os lados.
+Ordem fixa: **bolinha → setinha pontilhada → texto**, que aparece de uma vez. A bolinha fica no centro da queixa (a olheira no mais fundo, o bigode chinês ao lado da aba do nariz, a mandíbula no ângulo) e a setinha desvia de olhos, nariz e boca. **Nada é desenhado no rosto:** este estilo só sinaliza os pontos. Ordem entre anotações: de cima para baixo, que dá o zigue-zague entre os lados.
 
 ### Textos
 `[Problema].. / vamos [verbo].` — ex.: "Rosto com queda.. / vamos levantar.", "Rosto sem contorno.. / vamos definir.", "Queixo sem projeção.. / vamos projetar."

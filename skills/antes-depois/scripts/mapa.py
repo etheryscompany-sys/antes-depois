@@ -1,6 +1,6 @@
 """Estilo "mapa" (mapa de tratamento): gancho com a objeção → resposta → câmera visita cada região
 (área pintada pulsando, contorno, vetores, dose digitada) → revelação do depois → passeio pelo
-resultado na batida → tela dividida antes | depois.
+resultado na batida → antes | depois lado a lado, com o rosto completo.
 
 Chamado pelo plano.py com --estilo mapa. Toda a geometria de cada região já sai no espaço da tela
 (com a câmera daquela região aplicada), porque as marcações só aparecem com a câmera parada.
@@ -91,23 +91,24 @@ def geometria_regiao(area, P, lado, fx, u, frontal=False, depois=False):
     F = np.array([fx, 0.0])
     B = np.array([0.0, 1.0])
     g = {"preenchimentos": [], "contornos": [], "vetores": [], "dose_ponto": None, "dose_dir": B}
+    centro = alvo.queixa(area, P, lado, fx, u, frontal)  # a bolinha da dose fica no centro da queixa
     if area == "olheira":
         for ld in (("R", "L") if frontal else (lado,)):  # de perfil, a olheira de trás invadiria o nariz
             cima = [p(i) for i in PALPEBRA[ld]]
             baixo = [p(i) + B * 0.35 * u for i in INFRA[ld]]
             g["preenchimentos"].append(hull(np.array(cima + baixo)))
         curva_olho = [p(i) + B * 0.18 * u for i in INFRA[lado]]
-        g["contornos"].append({"pontos": curva_olho, "ponto_inicio": True})
-        g["dose_ponto"] = curva_olho[0]
+        g["contornos"].append({"pontos": curva_olho})
+        g["dose_ponto"] = centro
     elif area == "terco_medio":
         g["preenchimentos"].append(expandir(hull(np.array([p(i) for i in MALAR[lado]])), 0.9))
-        g["contornos"].append({"pontos": curva(p(MALAR[lado][0]), p(L["ala"]), -0.18), "ponto_inicio": True})
+        g["contornos"].append({"pontos": curva(p(MALAR[lado][0]), p(L["ala"]), -0.18)})
         meio = np.mean([p(i) for i in MALAR[lado]], axis=0)
         g["vetores"] = [[meio + F * k * 0.25 * u + B * 0.4 * u, meio + F * k * 0.25 * u - B * 0.5 * u] for k in (-1, 1)]
-        g["dose_ponto"] = p(MALAR[lado][0])
+        g["dose_ponto"] = centro
     elif area == "bigode_chines":
         # da asa do nariz até o lado do canto da boca, abaulado para fora (segue o sulco)
-        a_ = p(L["ala"]) - F * 0.12 * u
+        a_ = centro
         b_ = p(L["mouth"]) - F * 0.3 * u + B * 0.05 * u
         c_ = (a_ + b_) / 2 - F * 0.35 * u
         tt = np.linspace(0, 1, 12)[:, None]
@@ -117,24 +118,24 @@ def geometria_regiao(area, P, lado, fx, u, frontal=False, depois=False):
     elif area == "marionete":
         boca = p(L["mouth"])
         fim = lerp(boca, p(L["jaw"][5]), 0.75)
-        g["contornos"].append({"pontos": [boca, lerp(boca, fim, 0.5) - F * 0.1 * u, fim], "ponto_inicio": True})
+        g["contornos"].append({"pontos": [boca, lerp(boca, fim, 0.5) - F * 0.1 * u, fim]})
         g["vetores"] = [[boca - F * k * 0.3 * u + B * 0.7 * u, boca - F * k * 0.3 * u - B * 0.1 * u] for k in (0.6, 1.4)]
-        g["dose_ponto"] = fim
+        g["dose_ponto"] = centro
     elif area == "mandibula":
         jaw = alvo.mandibula(P, lado, u, frontal)  # reta, como vai ficar
         g["contornos"].append({"pontos": jaw, "ponto_inicio": True, "seta": True})
         ang, base = alvo.reta_mandibula(P, lado, u)
         meio = lerp(ang, base, 0.45)
         g["vetores"] = [[meio + F * k * 0.25 * u - B * 0.2 * u, meio + F * k * 0.25 * u - B * 1.1 * u] for k in (-1, 1)]
-        g["dose_ponto"] = jaw[len(jaw) // 3]
+        g["dose_ponto"] = jaw[0]  # a bolinha de onde o desenho começa
     elif area == "queixo":
         g["preenchimentos"].append(hull(np.array(alvo.area_do_queixo(P, lado, fx, u, frontal, depois))))
         linha = alvo.queixo(P, lado, fx, u, frontal, depois)
         g["contornos"].append({"pontos": linha})
-        q, ponta = p(152), (linha[len(linha) // 2] if frontal else linha[4])
+        ponta = linha[len(linha) // 2] if frontal else linha[4]
         proj = B if frontal else F  # de frente, a projeção do queixo aparece para baixo
         g["vetores"] = [[ponta + proj * 0.25 * u, ponta + proj * 1.1 * u]]
-        g["dose_ponto"] = q + B * 0.3 * u + (F * 0.7 * u if frontal else 0)  # de frente, ao lado da seta
+        g["dose_ponto"] = centro + (F * 0.5 * u if frontal else 0)  # de frente, ao lado da seta
     elif area == "labios":
         boca = np.array([p(i) for i in LABIOS])
         g["contornos"].append({"pontos": expandir(list(boca), 1.06), "fechado": True})
@@ -172,6 +173,40 @@ def camera_da(g, u, texto_larg):
 def na_tela(q, cam):
     cx, cy, s = cam
     return [round((q[0] - cx) * s + W / 2, 1), round((q[1] - cy) * s + H / 2, 1)]
+
+
+def limites_da_foto(info):
+    """O retângulo que a foto cobre com certeza, no espaço do quadro (vale também para o depois girado)."""
+    w, h = info.get("tamanho") or [W, H]
+    M = np.array(info.get("recorte") or [[1, 0, 0], [0, 1, 0]], float)
+    (ex, ey), (dx, dy), (bx, by), (cx, cy) = (np.array([[0, 0, 1], [w, 0, 1], [0, h, 1], [w, h, 1]], float) @ M.T)
+    return max(ex, bx) + 2, max(ey, dy) + 2, min(dx, cx) - 2, min(by, cy) - 2
+
+
+def lado_a_lado(estado, ang):
+    """Antes | depois, meia tela cada um, sem cortar o rosto: a foto afasta só o que precisa para o rosto caber.
+    Se ela não chegar até em cima e embaixo, sobra uma borda preta, a menor possível e igual nos dois lados."""
+    info = estado["angulos"][ang]
+    rostos, fotos = {}, {}
+    for est in ("antes", "depois"):
+        P = info["pontos_" + est] if info.get("pontos_" + est) is not None else info["pontos_antes"]
+        if P is None:
+            rostos[est] = (W / 4, 3 * W / 4)
+        else:
+            P = np.array(P)
+            folga = 0.25 * np.linalg.norm(P[10, :2] - P[152, :2]) * 0.1
+            rostos[est] = (float(P[:, 0].min() - folga), float(P[:, 0].max() + folga))
+        fotos[est] = limites_da_foto(info[est])
+    z = min([1.0] + [W / 2 / (b - a) for a, b in rostos.values()])
+    meia, alto = W / 4 / z, H / 2 / z  # metade do que cada lado mostra
+    y0, y1 = max(f[1] for f in fotos.values()), min(f[3] for f in fotos.values())
+    cy = float(np.clip(H / 2, y0 + alto, y1 - alto)) if y1 - y0 >= 2 * alto else (y0 + y1) / 2
+    out = {"zoom": round(z, 4), "y": [round(y0, 1), round(y1, 1)], "cy": round(cy, 1)}
+    for est, (a, b) in rostos.items():
+        e, d = fotos[est][0] + meia, fotos[est][2] - meia
+        c = (a + b) / 2
+        out[est] = round(float(np.clip(c, e, d)) if e <= d else c, 1)
+    return out
 
 
 def montar(estado, a, cfg):
@@ -271,7 +306,8 @@ def montar(estado, a, cfg):
             larg, alt = caixa_texto([texto], "dose")
             alvo = conn_fim + d * (alt / 2 + 16 if abs(d[1]) > 0.5 else larg / 2 + 16)
             fe = [(*na_tela(b[0], cam), *na_tela(b[1], cam)) for b in feicoes_base]
-            linhas_pts = np.array([q for c in reg["contornos"] for q in c["pontos"]] + [q for v in reg["vetores"] for q in v]).reshape(-1, 2)
+            linhas_pts = np.array([q for c in reg["contornos"] for x, y in zip(c["pontos"], c["pontos"][1:])
+                                   for q in np.linspace(x, y, 6)] + [q for v in reg["vetores"] for q in v]).reshape(-1, 2)
             pos, caixa, *_ = posicionar(alvo, larg, alt, [], fe, linhas_pts, 360)
             bx = np.array([np.clip(dp[0], caixa[0], caixa[2]), np.clip(dp[1], caixa[1], caixa[3])])
             v = bx - dp
@@ -327,11 +363,8 @@ def montar(estado, a, cfg):
     trecho(t + 0.6, t + 1.2, ident, ident, tipo_dep, "depois", **dict(vdep))
     t += 1.2
 
-    # 4) tela dividida antes | depois, ocupando a tela inteira: escala 1 (preenche a altura toda,
-    #    sem faixas nem bordas esticadas), cada metade centrada no rosto
-    cx_div = float(np.clip(rosto_c[0], W / 4, W - W / 4))
-    seg.append({"tipo": "dividida", "angulo": a0, "ini": r2(t), "fim": r2(t + 2.6),
-                "rosto": [round(cx_div, 1), H / 2, 1.0]})
+    # 4) antes | depois lado a lado, com o rosto completo dos dois
+    seg.append({"tipo": "dividida", "angulo": a0, "ini": r2(t), "fim": r2(t + 2.6), "lados": lado_a_lado(estado, a0)})
     fim = t + 2.6
 
     return {"estilo": "mapa", "angulos": [a0], "lado_visivel": lado, "regioes": regioes, "letreiros": letreiros,

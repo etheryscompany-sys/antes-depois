@@ -2,7 +2,7 @@
 name: antes-depois
 description: Cria vídeo vertical de antes e depois de harmonização facial (Reels, TikTok) em 8 estilos, com fotos ou vídeos. Use sempre que pedirem antes e depois ou vídeo do resultado de uma paciente.
 metadata:
-  version: "29"
+  version: "30"
 ---
 
 # Antes e depois
@@ -68,13 +68,13 @@ Se você nem consegue rodar comandos nesta conversa, o passo a passo é o mesmo,
 
 ## 1. Entender o pedido
 
-São quatro informações: as **fotos**, o **estilo**, as **áreas tratadas** e o **@ da clínica** para o fim do vídeo. Veja o que já foi dito ou enviado e pergunte só o que falta, nesta ordem.
+São quatro informações: as **fotos**, o **estilo**, as **áreas tratadas** e o **@** que aparece no fim do vídeo. Veja o que já foi dito ou enviado e pergunte só o que falta, nesta ordem.
 
 ### Fotos e @ (ela manda)
 
 > Vamos fazer! Me manda:
 > 📸 as fotos do **antes** e do **depois** (de frente e meio de lado, se tiver)
-> 📱 o **@** da clínica
+> 📱 o seu **@**, que aparece no fim do vídeo
 
 ### Estilo (seleção)
 
@@ -89,7 +89,7 @@ Na segunda pergunta, diga como é cada um, mais ou menos o tempo e quantas regi�
 
 | Estilo | Como é | Tempo | Regiões |
 |---|---|---|---|
-| **Cortina** | antes e depois lado a lado, deslizando | 12 s | sem limite (não marca nada) |
+| **Cortina** | o antes desliza para o depois e os dois ficam lado a lado | 12 s | sem limite (não marca nada) |
 | **Rápido** | marcações na batida, sem texto | 10 s | sem limite |
 | **Contorno** | linhas brancas no rosto e uma frase | 15 s | sem limite |
 | **Foco** | abre desfocado com uma objeção e mostra o que foi feito, uma área por vez | 20 s | sem limite |
@@ -125,7 +125,7 @@ Três perguntas de uma vez, uma para cada terço do rosto, cada uma com várias 
 
 ### O que já está salvo
 
-No computador, `configurar --mostrar` traz o @, o estilo, a música e o tipo de texto já salvos: não pergunte de novo. No primeiro uso, salve com `configurar --final "@clinica" --estilo contorno` (e `--textos efeito|procedimento`, `--musica <arquivo>|app|nenhuma`, se a pessoa disser). No celular isso se perde entre conversas; se o @ estiver na memória ou no histórico, use.
+No computador, `configurar --mostrar` traz o @, o estilo, a música e o tipo de texto já salvos: não pergunte de novo. No primeiro uso, salve com `configurar --final "@perfil" --estilo contorno` (e `--textos efeito|procedimento`, `--musica <arquivo>|app|nenhuma`, se a pessoa disser). No celular isso se perde entre conversas; se o @ estiver na memória ou no histórico, use.
 
 ## 2. Preparar as fotos
 
@@ -150,7 +150,7 @@ Se ela quiser sincronia com uma faixa do Instagram, peça uma gravação de tela
 ## 4. Conferência
 
 1. **Leia `references/estilo-<estilo>.md`** (anotacoes, mapa, rapido, contorno, cartao, doses, foco ou cortina). Ele diz o que o estilo precisa, o comando do `plano` e o que conferir.
-2. Rode `plano <caso> --estilo … --areas … --final "@clinica"` (`--final nenhum` se não quiser o @) e depois `previa <caso>`.
+2. Rode `plano <caso> --estilo … --areas … --final "@perfil"` (`--final nenhum` se não quiser o @) e depois `previa <caso>`.
 3. **Olhe a prévia** e corrija textos em cima de olhos, nariz, boca, queixo ou das faixas vermelhas, que marcam os botões do Instagram.
 
 A prévia é só para você: não mostre nem peça "ok". Ficou certa, siga direto para o vídeo.

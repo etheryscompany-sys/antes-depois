@@ -98,8 +98,7 @@ def pontilhado(draw, dens, f, alfa=235, seta=True):
     limite = acc[-1] * min(f, 1.0)
     r = 1.9 * SS
     for s in np.arange(0, limite, PONTILHADO):
-        k = min(int(np.searchsorted(acc, s)), len(dens) - 1)
-        x, y = dens[k] * SS
+        x, y = ponto_em(dens, acc, s) * SS  # pontinhos sempre com o mesmo espaço
         draw.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, alfa))
     if f >= 1 and seta:
         ponta(draw, dens, 11, alfa)
@@ -530,7 +529,23 @@ class Base:
             im = (im.astype(np.float32) * (a0 + (a1 - a0) * k)).astype(np.uint8)
         return im
 
+    def _lado_a_lado(self, s):
+        """Antes | depois com o rosto completo. Onde as fotos acabam fica preto, igual nos dois lados."""
+        l = s["lados"]
+        z = l["zoom"]
+        meia, out = W // 2, np.zeros((H, W, 3), np.uint8)
+        for est, x in (("antes", 0), ("depois", meia)):
+            img, M = self._nivel(s["angulo"], est, z)
+            A = matriz_camera(l[est], l["cy"], z, (meia / 2, H / 2)) @ M
+            out[:, x:x + meia] = cv2.warpAffine(img, A[:2], (meia, H), flags=self.interp(M, z), borderMode=cv2.BORDER_CONSTANT)
+        y0, y1 = (int(np.clip(round((y - l["cy"]) * z + H / 2), 0, H)) for y in l["y"])
+        out[:y0], out[y1:] = 0, 0
+        out[y0:y1, meia - 2:meia + 2] = 255
+        return out
+
     def _dividida(self, s, k):
+        if s.get("lados"):
+            return self._lado_a_lado(s)
         cx, cy, sc = s["rosto"]
         z = sc * (s.get("zoom", [1.0, 1.0])[0] + (s.get("zoom", [1.0, 1.0])[1] - s.get("zoom", [1.0, 1.0])[0]) * k)
         if s.get("orientacao") == "horizontal":  # depois em cima, antes embaixo (como na referência)
@@ -581,7 +596,13 @@ class Base:
             dist = np.sqrt(((xx - cx) / 0.82) ** 2 + (yy - cy) ** 2)
             mask = np.clip((raio - dist) / 40.0 + 0.5, 0, 1)[..., None]
             return (im * mask).astype(np.uint8)
-        if s["tipo"] == "dividida":  # antes e depois juntos, sem faixas pretas
+        if s["tipo"] == "empurra":  # cortina: a comparação entra da esquerda e empurra o depois
+            atual = self._quadro(dict(s, tipo="tira", x=[s["x"], s["x"]]), t)
+            if getattr(self, "_fim_empurra", (None,))[0] != s["ini"]:
+                self._fim_empurra = (s["ini"], self._dividida(s["para"], 0.0))
+            xi = int(round(W * suave(k)))
+            return np.concatenate([self._fim_empurra[1][:, W - xi:], atual[:, :W - xi]], axis=1)
+        if s["tipo"] == "dividida":  # antes e depois juntos
             return self._dividida(s, k)
         if s["tipo"] == "tira":  # estilo cortina: antes | depois lado a lado, e a tela corre por cima
             e = k if s.get("curva") == "linear" else suave(k)
@@ -931,7 +952,7 @@ def quadro_final(base, plano, t, claros, cache):
     si = next((j for j, x in enumerate(segs) if x["ini"] <= t < x["fim"]), len(segs) - 1)
     sg = segs[si]
     cam = sg.get("camera")
-    muda = (sg["tipo"] in ("fusao", "video", "iris", "clarao", "mistura") or bool(sg.get("escurecer"))
+    muda = (sg["tipo"] in ("fusao", "video", "iris", "clarao", "mistura", "empurra") or bool(sg.get("escurecer"))
             or (bool(sg.get("desfoque")) and sg["desfoque"][0] != sg["desfoque"][1])
             or (sg["tipo"] == "tira" and sg["x"][0] != sg["x"][1])
             or sg.get("zoom", [1, 1])[0] != sg.get("zoom", [1, 1])[1]
@@ -1013,6 +1034,7 @@ def previa(trab, estado, plano):
         # mapa: uma prévia por região; rapido: uma por marcação (capa, cada área, setas, depois, tela dividida)
         if plano["estilo"] == "mapa":
             momentos = [(r["fim"] - 0.35, f"{i + 1}. {r['area']}  {r['chegada']:.1f}s") for i, r in enumerate(plano["regioes"])]
+            momentos.append((plano["eventos"]["fim"] - 0.05, "lado a lado"))
         elif plano["estilo"] == "cartao":
             from cartao_render import momentos_previa
             momentos = momentos_previa(plano)
@@ -1023,7 +1045,7 @@ def previa(trab, estado, plano):
         elif plano["estilo"] == "cortina":
             e = plano["eventos"]
             momentos = [(e["corte"] - 0.4, "antes + 1ª frase"), (e["corte"] + 1.2, f"depois + 2ª frase  {e['corte']:.1f}s"),
-                        (e["desliza"] - 0.2, f"comparação  {e['volta']:.1f}s"), (e["fim"] - 0.1, "fim, com o @")]
+                        (e["desliza"] + 0.2, f"comparação  {e['volta']:.1f}s"), (e["fim"] - 0.1, "fim, com o @")]
         elif plano["estilo"] == "foco":
             e = plano["eventos"]
             momentos = [(e["foco"] - 0.3, "objeção (desfocado)")]

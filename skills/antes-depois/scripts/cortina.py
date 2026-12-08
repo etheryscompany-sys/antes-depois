@@ -2,7 +2,8 @@
 O antes ocupa a tela com o depois aparecendo numa beirada à direita e a primeira frase ("Meu dom é pegar
 um rosto assim…") → um empurrão rápido mostra o depois, com o antes na beirada esquerda, e a segunda
 frase ("E deixar ele assim através da harmonização facial ✨") → outro empurrão volta e abre a
-comparação (antes 76% | depois 24%) → a tira desliza devagar até o depois dominar, com o @ no fim.
+comparação: antes e depois lado a lado, com o rosto completo dos dois (pedido do dono, 08/12; a referência
+cortava os rostos), com o @ no fim.
 
 Medido quadro a quadro num oitavo vídeo de referência (03/12/2026, 12,3 s, só fotos, rosto de frente).
 Chamado pelo plano.py com --estilo cortina.
@@ -11,13 +12,13 @@ import numpy as np
 
 from comum import FONTES, H, W, fonte
 from doses import deslocar_musica, escolher_virada
-from mapa import na_tela
+from mapa import lado_a_lado, limites_da_foto, na_tela
 
 GANCHO_PADRAO = "Meu dom é pegar um rosto assim…"
 RESPOSTA_PADRAO = "E deixar ele assim através da harmonização facial ✨"
 ESTRELA = "✨"
 # onde a tela começa na tira (fração da largura): 0 = só o antes; 1 = só o depois (medido na referência)
-BEIRADA, ABRE, FECHA = 0.083, 0.24, 0.72
+BEIRADA = 0.083
 
 
 def montar(estado, a, cfg):
@@ -58,11 +59,7 @@ def montar_base(estado, a, cfg, corte_alvo=None):
     avisos = []
 
     def limites(est):
-        info = estado["angulos"][A][est]
-        w, h = info.get("tamanho") or [W, H]
-        M = np.array(info.get("recorte") or [[1, 0, 0], [0, 1, 0]], float)
-        (ex, ey), (dx, dy), (bx, by), (cx, cy) = (np.array([[0, 0, 1], [w, 0, 1], [0, h, 1], [w, h, 1]], float) @ M.T)
-        return max(ex, bx) + 2, max(ey, dy) + 2, min(dx, cx) - 2, min(by, cy) - 2
+        return limites_da_foto(estado["angulos"][A][est])
 
     # a mesma câmera nas duas fotos (o depois já vem alinhado ao antes): o mínimo que cobre as duas
     s = 1.0
@@ -97,11 +94,13 @@ def montar_base(estado, a, cfg, corte_alvo=None):
     tira(corte, corte + EMPURRA1, BEIRADA, 1 - BEIRADA)
     volta_ = forte(corte + EMPURRA1 + 2.2, corte + EMPURRA1 + 2.8, corte + EMPURRA1 + 2.4)
     tira(corte + EMPURRA1, volta_, 1 - BEIRADA, 1 - BEIRADA, "linear")
-    tira(volta_, volta_ + EMPURRA2, 1 - BEIRADA, ABRE)
-    desliza = forte(volta_ + EMPURRA2 + 0.8, volta_ + EMPURRA2 + 1.4, volta_ + EMPURRA2 + 1.05)
-    tira(volta_ + EMPURRA2, desliza, ABRE, ABRE, "linear")
-    fim = desliza + 2.4  # desliza devagar e reto até o fim, como na referência (~0,2 da largura por segundo)
-    tira(desliza, fim, ABRE, FECHA, "linear")
+    # a comparação entra no empurrão: antes | depois com o rosto completo dos dois, até o fim
+    desliza = volta_ + EMPURRA2
+    fim = desliza + 3.4
+    div = {"tipo": "dividida", "angulo": A, "lados": lado_a_lado(estado, A)}
+    seg.append({"tipo": "empurra", "angulo": A, "ini": r2(volta_), "fim": r2(desliza), "camera": camera,
+                "x": round((1 - BEIRADA) * W, 1), "para": div})
+    seg.append(dict(div, ini=r2(desliza), fim=r2(fim)))
 
     # ---------- frases ----------
     def quebra(frase, papel, larg):

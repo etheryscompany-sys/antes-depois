@@ -96,3 +96,59 @@ def area_do_queixo(P, lado, fx, u, frontal, depois=False):
     topo = 0.4 * P[18, 1] + 0.6 * P[200, 1]
     dentro = [P[i, :2].astype(float) for i in (83, 313, 18, 200, 199, 175, 148, 377)]
     return [np.array([x, max(y, topo)]) for x, y in dentro] + queixo(P, lado, fx, u, frontal, depois)
+
+
+MALAR = {"R": dict(nariz=(36, 101), tempora=(34, 139, 227), baixo=(147, 213)),
+         "L": dict(nariz=(266, 330), tempora=(264, 368, 447), baixo=(376, 433))}
+
+
+def malar(P, lado, u):
+    """O triângulo da maçã do rosto, acompanhando o formato dele: a ponta nasce onde a maçã começa, ao lado do
+    nariz, sobe até quase a têmpora, desce reto até onde a maçã termina e volta para a ponta."""
+    p = lambda i: P[i, :2].astype(float)
+    M = MALAR[lado]
+    v = float(np.clip((giro(P) - 0.15) / 0.25, 0.0, 1.0))  # 0 = de frente; 1 = virado, em que a maçã aparece inteira
+    k = 0.9 - 0.25 * v
+    a = k * p(M["nariz"][0]) + (1 - k) * p(M["nariz"][1]) + BAIXO * 0.15 * u
+    t0, alto, baixo = (p(i) for i in M["tempora"])
+    b = v * (0.75 * t0 + 0.25 * alto) + (1 - v) * (0.7 * t0 + 0.3 * baixo)
+    dentro = np.array([np.sign(a[0] - b[0]) or 1.0, 0.0])
+    b = b + dentro * 0.2 * u
+    c = np.array([b[0] + dentro[0] * 0.15 * u, 0.5 * p(M["baixo"][0])[1] + 0.5 * p(M["baixo"][1])[1]])
+
+    def lado_curvo(p0, p1, bojo):
+        n = np.array([-(p1 - p0)[1], (p1 - p0)[0]])
+        n = n if np.dot(n, BAIXO) > 0 else -n
+        m = (p0 + p1) / 2 + n * bojo
+        t = np.linspace(0, 1, 14)[:-1, None]
+        return list((1 - t) ** 2 * p0 + 2 * (1 - t) * t * m + t ** 2 * p1)
+    return lado_curvo(a, b, 0.08 + 0.1 * v) + lado_curvo(b, c, 0.0) + lado_curvo(c, a, 0.14)
+
+
+OLHEIRA = {"R": (119, 120), "L": (348, 349)}
+BIGODE = {"R": (129, 203), "L": (358, 423)}
+BOCHECHA = {"R": (50, 205), "L": (280, 425)}
+LABIO = {"R": (181, 178), "L": (405, 402)}
+
+
+def queixa(area, P, lado, fx, u, frontal):
+    """O centro da queixa: o lugar da bolinha de onde sai a setinha. Área que não está aqui fica como era (None)."""
+    p = lambda i: P[i, :2].astype(float)
+    media = lambda d: (p(d[lado][0]) + p(d[lado][1])) / 2
+    if area == "olheira":  # no sulco, onde ela é mais funda
+        return media(OLHEIRA) + BAIXO * 0.05 * u
+    if area == "bigode_chines":  # no comecinho do sulco, ao lado da aba do nariz
+        a, b = (p(i) for i in BIGODE[lado])
+        return a + (b - a) * 0.6
+    if area == "terco_medio":
+        return media(BOCHECHA)
+    if area == "mandibula":  # no ângulo, onde a definição começa
+        return (p(JAW[lado][1]) + p(JAW[lado][2])) / 2
+    if area == "queixo":
+        return 0.5 * p(199) + 0.5 * p(175)
+    if area == "labios":
+        return media(LABIO)
+    if area == "marionete":
+        boca, base = p(61 if lado == "R" else 291), p(149 if lado == "R" else 378)
+        return boca + (base - boca) * 0.3
+    return None

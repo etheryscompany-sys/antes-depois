@@ -8,7 +8,7 @@ A objeção aparece entre aspas sobre o rosto desfocado, a imagem entra em foco 
 
 ## Plano
 ```
-plano <caso> --estilo foco --areas terco_medio,queixo,mandibula --final "@clinica"
+plano <caso> --estilo foco --areas terco_medio,queixo,mandibula --final "@perfil"
 ```
 Opcionais: `--gancho "…"`, `--resposta "…"`, `--rotulos "terco_medio=Preenchemos|o malar; queixo=Projetamos|o mento"` (a barra quebra a linha), `--procedimento`, `--virada B`.
 

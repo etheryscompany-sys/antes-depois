@@ -8,7 +8,7 @@ Tudo dentro de um cartão de vidro sobre fundo preto: ANTES e DEPOIS com rótulo
 
 ## Plano
 ```
-plano <caso> --estilo cartao --areas olheira,queixo,mandibula --final "@clinica"
+plano <caso> --estilo cartao --areas olheira,queixo,mandibula --final "@perfil"
 ```
 Opcionais: `--procedimento-nome "Toxina botulínica"`, `--rotulos "olheira=Olhar cansado|Olhar descansado"`, `--chamada "Agende sua avaliação"`.
 

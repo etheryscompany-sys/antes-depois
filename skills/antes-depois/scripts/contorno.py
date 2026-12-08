@@ -31,21 +31,9 @@ def linhas_area(area, P, lado, fx, u, frontal):
     if frontal and area not in CENTRAIS:
         lados.append(("L" if lado == "R" else "R", -fx))
     out = []
-    p = lambda i: [float(P[i, 0]), float(P[i, 1])]
     for ld, f_ in lados:
         if area == "terco_medio":
-            # triângulo da maçã, ao lado da olheira e não embaixo dela (como na referência):
-            # osso abaixo do canto do olho, arco do zigoma rumo à orelha e o meio da bochecha
-            if frontal:  # de frente o arco do zigoma some na borda do rosto: o triângulo fica na maçã
-                topo_, tras, meio = (116, (123, 147), (50, 50)) if ld == "R" else (345, (352, 376), (280, 280))
-            else:
-                topo_, tras, meio = (116, (137, 177), (123, 147)) if ld == "R" else (345, (366, 401), (352, 376))
-            tri = [p(topo_), list(np.add(np.multiply(p(tras[0]), 0.6), np.multiply(p(tras[1]), 0.4))),
-                   list(np.divide(np.add(p(meio[0]), p(meio[1])), 2))]
-            c = np.mean(tri, axis=0)
-            tri = [c + (np.array(q) - c) * 1.3 for q in tri]  # um pouco maior que os pontos, como na referência
-            desce = np.array(p(topo_)) + np.array([0.0, 0.12 * u]) - tri[0]  # o vértice de cima não encosta na olheira
-            tri = [list(map(float, q + desce)) for q in tri]
+            tri = [list(map(float, q)) for q in alvo.malar(P, ld, u)]
             out.append({"pontos": tri, "fechado": True, "suave": False})
             continue
         if area == "queixo":  # só a borda do queixo, por fora do rosto
@@ -59,8 +47,16 @@ def linhas_area(area, P, lado, fx, u, frontal):
             out += [{"pontos": [list(map(float, q)) for q in c["pontos"]], "fechado": c.get("fechado", False),
                      "suave": True} for c in g["contornos"]]
     for it in out:
-        it.update(cor=BRANCO, larg=6.0, traco=24.0, vao=13.0, redondo=True)
+        it.update(cor=BRANCO, larg=3.4, traco=15.0, vao=10.0, redondo=True)  # fino e delicado
     return out
+
+
+def longe_do(pts, forma, folga):
+    """A linha sem a ponta que encosta na forma (os pontos vêm de fora para dentro do rosto)."""
+    dens = np.vstack([np.linspace(a, b, 6)[:-1] for a, b in zip(np.array(pts[:-1]), np.array(pts[1:]))] + [np.array(pts[-1:])])
+    perto = [np.linalg.norm(np.array(forma) - q, axis=1).min() < folga for q in dens]
+    corte = max((i + 1 for i, x in enumerate(perto) if x), default=0)
+    return [list(map(float, q)) for q in dens[corte:]] if len(dens) - corte > 6 else pts
 
 
 def medir(linha, f, tam):
@@ -125,7 +121,11 @@ def montar(estado, a, cfg):
     # 1) antes com as linhas entrando uma a uma (0,45 s cada) e ficando
     t = 0.3
     for ar in areas:
-        marcas.append({"ini": r2(t), "itens": linhas_area(ar, PA, lado, fx, u, frontal), "area": ar, "crescer": 0.45})
+        itens = linhas_area(ar, PA, lado, fx, u, frontal)
+        if ar in ("olheira", "mandibula") and "terco_medio" in areas:  # a ponta de fora não encosta no triângulo do malar
+            for it, ld in zip(itens, (lado, "L" if lado == "R" else "R")):
+                it["pontos"] = longe_do(it["pontos"], alvo.malar(PA, ld, u), 0.2 * u)
+        marcas.append({"ini": r2(t), "itens": itens, "area": ar, "crescer": 0.45})
         t = apos(t + 0.45, t + 0.95, t + 0.6)
     ultima = marcas[-1]["ini"] + 0.45
     corte = apos(ultima + 1.3, ultima + 2.0, ultima + 1.5)
