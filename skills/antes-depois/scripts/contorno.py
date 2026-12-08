@@ -19,7 +19,7 @@ ESTRELA = "✨"
 # de cima para baixo, como na referência (olheira, malar, nariz, lábios, queixo, mandíbula)
 ORDEM = ["botox", "temporas", "olheira", "terco_medio", "nariz", "bigode_chines", "labios", "marionete", "queixo", "mandibula"]
 CENTRAIS = {"queixo", "labios", "nariz"}  # uma vez só, mesmo de frente
-CONTORNO_FECHADO = {"terco_medio", "queixo", "temporas"}  # o desenho é o contorno da área inteira
+CONTORNO_FECHADO = {"terco_medio", "temporas"}  # o desenho é o contorno da área inteira
 BRANCO = (255, 255, 255)
 
 
@@ -48,15 +48,11 @@ def linhas_area(area, P, lado, fx, u, frontal):
             tri = [list(map(float, q + desce)) for q in tri]
             out.append({"pontos": tri, "fechado": True, "suave": False})
             continue
-        if area == "queixo" and not frontal:
-            # de perfil, a frente do queixo já projetado: de baixo do lábio até encontrar a mandíbula
-            pts = [list(map(float, q)) for q in alvo.frente_do_queixo(P, ld, f_, u)]
+        if area == "queixo":  # só a borda do queixo, por fora do rosto
+            pts = [list(map(float, q)) for q in alvo.queixo(P, ld, f_, u, frontal)]
             out.append({"pontos": pts, "fechado": False, "suave": True})
             continue
-        g = geometria_regiao(area, P, ld, f_, u, frontal and area in ("mandibula", "queixo"))  # sempre a linha do lado pedido
-        if area == "queixo":  # de frente: só abaixo do lábio de baixo
-            topo = P[17, 1] + 0.3 * u
-            g["preenchimentos"] = [[(q[0], max(q[1], topo)) for q in pl] for pl in g["preenchimentos"]]
+        g = geometria_regiao(area, P, ld, f_, u, frontal and area == "mandibula")  # sempre a linha do lado pedido
         if area in CONTORNO_FECHADO and g["preenchimentos"]:
             out += [{"pontos": [list(map(float, q)) for q in pl], "fechado": True, "suave": False} for pl in g["preenchimentos"]]
         else:

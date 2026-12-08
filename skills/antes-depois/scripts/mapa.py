@@ -20,7 +20,6 @@ INFRA = {"R": [143, 111, 117, 118, 119, 120, 121, 128], "L": [372, 340, 346, 347
 MALAR = {"R": [116, 117, 118, 119, 120, 100, 36, 205, 187, 147, 123],
          "L": [345, 346, 347, 348, 349, 329, 266, 425, 411, 376, 352]}
 TEMPORA = {"R": [54, 68, 104, 21, 71, 139, 162, 127], "L": [284, 298, 333, 251, 301, 368, 389, 356]}
-QUEIXO = [152, 148, 176, 149, 150, 377, 400, 378, 379, 18, 200, 199, 175, 83, 313, 84, 314, 17]
 LABIOS = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146]
 DORSO = [168, 6, 197, 195, 5, 4, 1]
 AREAS_MAPA = ["botox", "olheira", "terco_medio", "bigode_chines", "marionete", "mandibula", "queixo", "labios", "temporas", "nariz"]
@@ -129,10 +128,10 @@ def geometria_regiao(area, P, lado, fx, u, frontal=False, depois=False):
         g["vetores"] = [[meio + F * k * 0.25 * u - B * 0.2 * u, meio + F * k * 0.25 * u - B * 1.1 * u] for k in (-1, 1)]
         g["dose_ponto"] = jaw[len(jaw) // 3]
     elif area == "queixo":
-        g["preenchimentos"].append(expandir(hull(np.array(alvo.area_do_queixo(P, QUEIXO, lado, fx, u, frontal, depois))), 1.0))
-        q, ponta = p(152), (p(152) if frontal else alvo.frente_do_queixo(P, lado, fx, u, depois)[2])
-        if not frontal:  # o contorno do queixo já projetado
-            g["contornos"].append({"pontos": alvo.frente_do_queixo(P, lado, fx, u, depois)})
+        g["preenchimentos"].append(hull(np.array(alvo.area_do_queixo(P, lado, fx, u, frontal, depois))))
+        linha = alvo.queixo(P, lado, fx, u, frontal, depois)
+        g["contornos"].append({"pontos": linha})
+        q, ponta = p(152), (linha[len(linha) // 2] if frontal else linha[4])
         proj = B if frontal else F  # de frente, a projeção do queixo aparece para baixo
         g["vetores"] = [[ponta + proj * 0.25 * u, ponta + proj * 1.1 * u]]
         g["dose_ponto"] = q + B * 0.3 * u + (F * 0.7 * u if frontal else 0)  # de frente, ao lado da seta

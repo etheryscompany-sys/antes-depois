@@ -27,10 +27,7 @@ def itens_area(area, P, lado, fx, u, frontal):
     contornos, vetores = [], []
     for ld, f_ in lados:
         g = geometria_regiao(area, P, ld, f_, u, frontal)
-        if area == "queixo":  # só abaixo do lábio de baixo: o contorno não pode cobrir a boca
-            topo = P[17, 1] + 0.3 * u
-            g["preenchimentos"] = [[(q[0], max(q[1], topo)) for q in pl] for pl in g["preenchimentos"]]
-        if g["preenchimentos"]:
+        if g["preenchimentos"] and area != "queixo":  # do queixo, só a borda, por fora do rosto
             contornos += [{"pontos": [list(map(float, q)) for q in pl], "fechado": True, "suave": False,
                            "cor": VERMELHO, "larg": 4.5} for pl in g["preenchimentos"]]
         else:

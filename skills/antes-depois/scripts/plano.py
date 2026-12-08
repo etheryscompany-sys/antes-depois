@@ -98,8 +98,8 @@ def geometria(area, P, lado, frente, u, frontal=False):
         d = p(152) + (0 if frontal else fx * 0.1 * u)
         g["ponto"] = g["liga"] = d
         if not frontal:  # o contorno do queixo já projetado
-            linha = alvo.frente_do_queixo(P, lado, frente, u)
-            g["ponto"], g["tracos"], d = linha[2], [linha], linha[4]
+            linha = alvo.queixo(P, lado, frente, u, False)
+            g["ponto"], g["tracos"], d = linha[4], [linha], linha[-2]
             g["liga"] = d
         g["alvo"] = d + (baixo * 2.1 * u + fx * 0.2 * u if frontal else baixo * 1.5 * u)
     elif area == "labios":

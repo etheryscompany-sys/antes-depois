@@ -12,6 +12,7 @@ import math
 
 import numpy as np
 
+import alvo
 import botox
 from comum import FONTES, H, W, fonte
 from mapa import APELIDOS_MAPA, INFRA, LABIOS, MALAR, PALPEBRA, TEMPORA, geometria_regiao, lado_frente
@@ -79,18 +80,17 @@ def capsula(x0, y0, x1, y1, n=90):
     return [[round(float(x), 1), round(float(y), 1)] for x, y in pts]
 
 
-def regiao_contorno(ar, P, lado, u):
-    """Caixa da área para a cápsula: sob o olho, a boca ou o queixo."""
+def regiao_contorno(ar, P, lado, fx, u, frontal, depois):
+    """Cápsula em volta da área: sob o olho ou a boca. Do queixo, só a borda, por fora do rosto."""
+    if ar == "queixo":
+        from render import suavizar
+        return [[round(float(x), 1), round(float(y), 1)] for x, y in suavizar(alvo.queixo(P, lado, fx, u, frontal, depois))]
     if ar == "olheira":
         pts = np.array([P[i, :2] for i in PALPEBRA[lado]] + [P[i, :2] + [0, 0.35 * u] for i in INFRA[lado]])
         (x0, y0), (x1, y1) = pts.min(0) - [0.15 * u, 0.0], pts.max(0) + [0.15 * u, 0.12 * u]
-    elif ar == "labios":
+    else:  # lábios
         pts = np.array([P[i, :2] for i in LABIOS])
         (x0, y0), (x1, y1) = pts.min(0) - 0.18 * u, pts.max(0) + 0.18 * u
-    else:  # queixo: só abaixo do lábio de baixo
-        pts = np.array([P[i, :2] for i in (18, 200, 199, 175, 152, 148, 377, 176, 400)])
-        (x0, y0), (x1, y1) = pts.min(0) - 0.15 * u, pts.max(0) + 0.12 * u
-        y0 = max(y0, P[17, 1] + 0.2 * u)
     return capsula(float(x0), float(y0), float(x1), float(y1))
 
 
@@ -236,7 +236,7 @@ def montar(estado, a, cfg):
         capsulas = []
         for ar_ in ars:
             if ar_ in CONTORNADAS:
-                cp_ = np.array(regiao_contorno(ar_, P, lado, u))
+                cp_ = np.array(regiao_contorno(ar_, P, lado, fx, u, frontal, est == "depois"))
                 capsulas.append((*cp_.min(0), *cp_.max(0)))
         t = sw + 0.95
         for ar in ars:
@@ -256,7 +256,7 @@ def montar(estado, a, cfg):
             linhas = quebrar_titulo(texto, "rotulo", W * 0.27, espaco=0.0)  # até 2 linhas curtas, como na referência
             larg = max(f_rot.getlength(l) for l in linhas)
             alt = alt_rot * len(linhas)
-            contorno = regiao_contorno(ar, P, lado, u) if ar in CONTORNADAS else None
+            contorno = regiao_contorno(ar, P, lado, fx, u, frontal, est == "depois") if ar in CONTORNADAS else None
             # o texto vai para trás da cabeça (perfil) ou para fora do rosto (frente)
             lado_pref = (-fx if not frontal else (1.0 if ancora[0] >= P[1, 0] else -1.0))
             alvo_seta = np.array(contorno).mean(0) if contorno else ancora

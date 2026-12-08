@@ -5,8 +5,10 @@ Todos os estilos que desenham essas duas áreas usam estas linhas. Tudo no espa�
 import numpy as np
 
 JAW = {"R": [132, 58, 172, 136, 150, 149, 176, 148], "L": [361, 288, 397, 365, 379, 378, 400, 377]}
-BORDA = {i for j in JAW.values() for i in j} | {152}
 BAIXO = np.array([0.0, 1.0])
+CANTO_DE_FRENTE = 0.84  # de frente, em que altura da linha da mandíbula começa o queixo
+ESPACO = 1.1            # o espacinho entre a mandíbula e o queixo (× u)
+REDONDO = 2.2           # a curva do queixo de frente: quanto maior, mais chata embaixo
 
 
 def giro(P):
@@ -22,6 +24,15 @@ def canto(a, v, b, r):
     p0, p1 = v + ua / (np.linalg.norm(ua) + 1e-9) * ra, v + ub / (np.linalg.norm(ub) + 1e-9) * rb
     t = np.linspace(0, 1, 9)[:, None]
     return [a] + list((1 - t) ** 2 * p0 + 2 * (1 - t) * t * v + t ** 2 * p1)
+
+
+def arco(a, fundo, b):
+    """De a até b passando por baixo em fundo: redondo, sem quina. O ponto do meio é o fundo."""
+    s = np.linspace(-1, 1, 13)
+    eixo = np.where(s[:, None] < 0, fundo + (a - fundo) * np.abs(s[:, None]), fundo + (b - fundo) * np.abs(s[:, None]))
+    sobe = np.where(s < 0, (a - fundo)[1], (b - fundo)[1])
+    y = fundo[1] + sobe * np.abs(s) ** REDONDO
+    return [np.array([x, yy]) for x, yy in zip(eixo[:, 0], y)]
 
 
 def reta_mandibula(P, lado, u):
@@ -43,36 +54,45 @@ def reta_mandibula(P, lado, u):
 
 
 def mandibula(P, lado, u, frontal, orelha=0.0):
-    """Da orelha ao queixo: desce, faz o ângulo e segue reta. De frente, as duas se encontram no meio do queixo.
-    orelha: de onde sai (0 = da orelha; 1 = já do ângulo)."""
-    p = lambda i: P[i, :2].astype(float)
+    """Da orelha até perto do queixo: desce, faz o ângulo e segue reta. Para um pouco antes do desenho do queixo,
+    que é outro (os dois nunca se emendam). orelha: de onde sai (0 = da orelha; 1 = já do ângulo)."""
+    o = P[JAW[lado][0], :2].astype(float)
     g, m = reta_mandibula(P, lado, u)
-    pts = canto(p(JAW[lado][0]) + (g - p(JAW[lado][0])) * orelha, g, m, 0.42 * u)
-    pts += [g + (m - g) * k for k in (0.3, 0.5, 0.7, 0.88)]
-    if frontal:
-        base = np.array([p(152)[0], max(p(152)[1] + 0.16 * u, m[1])])
-        return pts + [m, base]
-    return pts + [m]
+    n = np.linalg.norm(m - g) + 1e-9
+    fim = g + (m - g) * max(0.5, (CANTO_DE_FRENTE if frontal else 1.0) - ESPACO * u / n)
+    return canto(o + (g - o) * orelha, g, fim, 0.42 * u) + [g + (fim - g) * k for k in (0.35, 0.6, 0.85, 1.0)]
 
 
-def frente_do_queixo(P, lado, fx, u, depois=False):
-    """Com o rosto virado: de baixo do lábio até a base do queixo, já projetado até a linha do lábio de baixo.
-    No depois, o queixo já está no lugar: a linha só acompanha a pele."""
+def queixo(P, lado, fx, u, frontal, depois=False):
+    """O contorno do queixo, sempre por fora do rosto. De frente, só a linha embaixo dele. Com o rosto virado,
+    acompanha a borda do queixo (nunca chega no lábio) e já projetado, como vai ficar; no
+    depois o queixo já está no lugar, e a linha só acompanha a pele."""
     p = lambda i: P[i, :2].astype(float)
-    F = np.array([fx, 0.0])
-    frente = lambda i: float(np.dot(p(i), F))
-    ate_o_labio = frente(17) - max(frente(199), frente(175))
-    k = 0.4 + 0.6 * giro(P)
-    avanca = 0.16 * u if depois else float(np.clip(ate_o_labio + 0.15 * u, 0.66 * u, 0.82 * u)) * k
-    pts = [p(i) + F * avanca * w + BAIXO * 0.1 * u * d for i, w, d in
-           ((18, 0.3, 0.0), (200, 0.72, 0.1), (199, 1.0, 0.3), (175, 0.95, 0.8), (152, 0.62, 1.0))]
+    if frontal:
+        (g1, m1), (g2, m2) = (reta_mandibula(P, ld, u) for ld in JAW)
+        meio = np.array([p(152)[0], max(p(152)[1] + 0.16 * u, (m1[1] + m2[1]) / 2)])
+        return arco(g1 + (m1 - g1) * CANTO_DE_FRENTE, meio, g2 + (m2 - g2) * CANTO_DE_FRENTE)
+    # a borda que se vê: o que estiver mais à frente, o meio do queixo (de lado) ou a lateral de trás (a 45 graus)
+    outro = "L" if lado == "R" else "R"
+    lado_todo = float(np.clip((giro(P) - 0.42) / 0.28, 0.0, 1.0))  # 0 = 45 graus; 1 = de lado
+    alto, baixo = 0.2 * P[18, 1] + 0.8 * P[200, 1], 0.5 * (P[200, 1] + P[199, 1])
+    topo = baixo + (alto - baixo) * lado_todo
+    t = np.linspace(0, 1, 7)
+    ys = topo + (P[152, 1] - topo) * t
+
+    def borda(indices):
+        q = sorted((float(P[i, 1]), float(P[i, 0]) * fx) for i in indices)
+        return np.interp(ys, [a for a, _ in q], [b for _, b in q])
+    frente = np.maximum(borda([18, 200, 199, 175, 152]), borda(JAW[outro][2:] + [152]))
+    pele = 0.4 * lado_todo * np.interp(t, [0, 0.5, 1], [0.75, 1.0, 0.6])  # de lado, a pele passa dos pontos do rosto
+    avanca = (0.0 if depois else 0.16 + 0.16 * lado_todo) * np.interp(t, [0, 0.3, 0.6, 1], [0.1, 0.75, 1.0, 0.7])
+    xs = (frente + (pele + avanca) * u) * fx
+    pts = [np.array([x, y + 0.14 * u * k * k]) for x, y, k in zip(xs, ys, t)]
     return pts + [reta_mandibula(P, lado, u)[1]]
 
 
-def area_do_queixo(P, indices, lado, fx, u, frontal, depois=False):
-    """Pontos da área do queixo (para pintar ou contornar) com a forma que ele vai ter."""
-    if not frontal:
-        return [P[i, :2].astype(float) for i in indices] + frente_do_queixo(P, lado, fx, u, depois)
-    # de frente: a parte de baixo é a mesma linha reta da mandíbula, dos dois lados
-    base = [q for ld in JAW for q in mandibula(P, ld, u, True)[-5:]]
-    return [P[i, :2].astype(float) for i in indices if i not in BORDA] + base
+def area_do_queixo(P, lado, fx, u, frontal, depois=False):
+    """A área do queixo, para pintar: do meio do queixo até o contorno dele, longe do lábio."""
+    topo = 0.4 * P[18, 1] + 0.6 * P[200, 1]
+    dentro = [P[i, :2].astype(float) for i in (83, 313, 18, 200, 199, 175, 148, 377)]
+    return [np.array([x, max(y, topo)]) for x, y in dentro] + queixo(P, lado, fx, u, frontal, depois)
