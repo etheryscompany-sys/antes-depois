@@ -1194,6 +1194,21 @@ def limpar(pasta):
     shutil.rmtree(pasta, ignore_errors=True)
 
 
+def emenda(trechos, sai, d=0.012, antes=0.008):
+    """Filtro do FFmpeg que toca os trechos da faixa em seguida. Cada troca acontece um instante antes da pancada
+    (antes) e em d segundos, para a pancada de quem entra sair inteira e não haver estalo."""
+    n = len(trechos)
+    f = [f"[1:a]asplit={n}" + "".join(f"[s{i}]" for i in range(n))]
+    for i, (a, b) in enumerate(trechos):
+        a = a - antes - d if i else a
+        f.append(f"[s{i}]atrim=start={max(a, 0):.4f}:end={b - (antes if i < n - 1 else 0):.4f},asetpts=PTS-STARTPTS[t{i}]")
+    ant = "t0"
+    for i in range(1, n):
+        f.append(f"[{ant}][t{i}]acrossfade=d={d}:c1=tri:c2=tri[j{i}]")
+        ant = f"j{i}"
+    return ";".join(f + [f"[{ant}]afade=t=in:d=0.004,{sai}[som]"])
+
+
 def video(trab, caso, estado, plano, teste=False, limite=0):
     """Desenha o vídeo em partes e junta. Com 'limite' (segundos), para antes de o servidor interromper o
     comando e devolve None: rodar de novo continua de onde parou. O mesmo vale se algo cair no meio."""
@@ -1243,8 +1258,13 @@ def video(trab, caso, estado, plano, teste=False, limite=0):
         # música mais curta que o vídeo: repete; o corte é sempre na duração exata do vídeo
         some = plano.get("musica_saida", 1.0)  # quanto a música leva para sumir no fim
         ini_m = float(plano.get("musica_inicio") or 0.0)  # a faixa pode começar adiantada (virada no depois)
-        cmd += ["-stream_loop", "-1", "-ss", f"{ini_m:.3f}", "-i", str(mp), "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "192k",
-                "-af", f"afade=t=out:st={max(0, fim - some):.2f}:d={some}"]
+        sai = f"afade=t=out:st={max(0, fim - some):.2f}:d={some}"
+        if plano.get("musica_trechos"):  # faixa curta no estilo ritmo: compassos dela emendados (ritmo.emendar)
+            cmd += ["-i", str(mp), "-filter_complex", emenda(plano["musica_trechos"], sai), "-map", "0:v", "-map", "[som]",
+                    "-c:a", "aac", "-b:a", "192k"]
+        else:
+            cmd += ["-stream_loop", "-1", "-ss", f"{ini_m:.3f}", "-i", str(mp), "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "192k",
+                    "-af", sai]
     cmd += ["-t", f"{n / FPS:.3f}", "-c:v", "copy", "-movflags", "+faststart", str(dest)]
     if subprocess.run(cmd).returncode != 0:
         sys.exit("FFmpeg falhou ao juntar o vídeo.")

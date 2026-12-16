@@ -2,7 +2,7 @@
 name: antes-depois
 description: Cria vídeo vertical de antes e depois de harmonização facial (Reels, TikTok) em 9 estilos, com fotos ou vídeos. Use sempre que pedirem antes e depois ou vídeo do resultado de uma paciente.
 metadata:
-  version: "31"
+  version: "32"
 ---
 
 # Antes e depois
@@ -90,7 +90,7 @@ Na segunda pergunta, diga como é cada um, mais ou menos o tempo e quantas regi�
 | Estilo | Como é | Tempo | Regiões |
 |---|---|---|---|
 | **Cortina** | o antes desliza para o depois e os dois ficam lado a lado | 12 s | sem limite (não marca nada) |
-| **Ritmo** | uma objeção na tela, a dose de cada área na batida da música e o depois | 8 s | até 6, com a dose |
+| **Ritmo** | uma objeção na tela, a dose de cada área na batida da música e o depois | 15 s | até 6, com a dose |
 | **Rápido** | marcações na batida, sem texto | 10 s | sem limite |
 | **Contorno** | linhas brancas no rosto e uma frase | 15 s | sem limite |
 | **Foco** | abre desfocado com uma objeção e mostra o que foi feito, uma área por vez | 20 s | sem limite |

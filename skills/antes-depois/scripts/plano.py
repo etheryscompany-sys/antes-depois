@@ -426,7 +426,7 @@ def linha_do_tempo(n_anot, angulos, estado, curta=False, teste=False):
 
 
 def salvar(plano, a, estado, trab):
-    if a.duracao:  # o tamanho que a pessoa pediu
+    if a.duracao and plano.get("estilo") != "ritmo":  # o tamanho que a pessoa pediu (o ritmo já monta nele)
         import duracao
         duracao.ajustar(plano, duracao.segundos(a.duracao), estado)
     gravar_json(trab / "plano.json", plano)
@@ -536,6 +536,8 @@ def main():
         if plano["musica_inicio"]:
             ini = plano["musica_inicio"]
             print(f"  a música começa em {int(ini // 60)}:{ini % 60:04.1f}")
+        if plano.get("musica_trechos"):
+            print("  a faixa é mais curta que o vídeo: compassos dela repetem, emendados na batida")
         for l in plano["letreiros"]:
             print(f"  {l['ini']:5.2f}s  {l.get('area', 'frase')}: {' / '.join(l['linhas'])}")
         for x in plano["avisos"]:
