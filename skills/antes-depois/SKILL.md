@@ -1,8 +1,8 @@
 ---
 name: antes-depois
-description: Cria vídeo vertical de antes e depois de harmonização facial (Reels, TikTok) em 8 estilos, com fotos ou vídeos. Use sempre que pedirem antes e depois ou vídeo do resultado de uma paciente.
+description: Cria vídeo vertical de antes e depois de harmonização facial (Reels, TikTok) em 9 estilos, com fotos ou vídeos. Use sempre que pedirem antes e depois ou vídeo do resultado de uma paciente.
 metadata:
-  version: "30"
+  version: "31"
 ---
 
 # Antes e depois
@@ -82,7 +82,7 @@ Primeiro **"Como você quer o vídeo?"**, junto com o link dos exemplos: https:/
 
 - **Só o antes e depois:** é o Cortina, não precisa da segunda pergunta.
 - **Áreas marcadas no rosto:** Rápido ou Contorno.
-- **Com as doses:** Doses ou Mapa.
+- **Com as doses:** Ritmo, Doses ou Mapa.
 - **Com frases:** Foco, Cartão ou Anotações.
 
 Na segunda pergunta, diga como é cada um, mais ou menos o tempo e quantas regiões cabem ("Contorno: linhas brancas, uns 15 s, sem limite de regiões"):
@@ -90,6 +90,7 @@ Na segunda pergunta, diga como é cada um, mais ou menos o tempo e quantas regi�
 | Estilo | Como é | Tempo | Regiões |
 |---|---|---|---|
 | **Cortina** | o antes desliza para o depois e os dois ficam lado a lado | 12 s | sem limite (não marca nada) |
+| **Ritmo** | uma objeção na tela, a dose de cada área na batida da música e o depois | 8 s | até 6, com a dose |
 | **Rápido** | marcações na batida, sem texto | 10 s | sem limite |
 | **Contorno** | linhas brancas no rosto e uma frase | 15 s | sem limite |
 | **Foco** | abre desfocado com uma objeção e mostra o que foi feito, uma área por vez | 20 s | sem limite |
@@ -113,13 +114,13 @@ Três perguntas de uma vez, uma para cada terço do rosto, cada uma com várias 
 | Terço inferior: o que foi feito? | Lábios, Queixo, Mandíbula, Marionete |
 
 - Antes das perguntas, uma linha: "Marque o que foi feito em cada terço. O que não teve, é só pular." Terço sem resposta é terço sem procedimento.
-- **Doses e Mapa:** depois da seleção, ela digita só as doses: "Qual foi a dose de cada uma? Ex.: olheira 0,5 ml por lado, queixo 1 ml".
+- **Ritmo, Doses e Mapa:** depois da seleção, ela digita só as doses: "Qual foi a dose de cada uma? Ex.: olheira 0,5 ml por lado, queixo 1 ml".
 
-**Quantas regiões cabem.** Só Anotações, Cartão e Doses têm limite (o número da tabela, e o Botox conta como uma), porque mostram todos os textos juntos. Diga o limite na linha antes das perguntas ("nesse estilo cabem até 5"). Passou? Pergunte (seleção): *Escolher as 5 principais*, *Fazer no Foco* (no Doses, *Fazer no Mapa*) ou *Fazer no Contorno*. Nos outros estilos, mostre **todas** as regiões que ela marcou: nunca peça para tirar.
+**Quantas regiões cabem.** Só Anotações, Cartão, Doses e Ritmo têm limite (o número da tabela, e o Botox conta como uma), porque mostram todos os textos juntos. Diga o limite na linha antes das perguntas ("nesse estilo cabem até 5"). Passou? Pergunte (seleção): *Escolher as 5 principais*, *Fazer no Foco* (no Doses e no Ritmo, *Fazer no Mapa*) ou *Fazer no Contorno*. Nos outros estilos, mostre **todas** as regiões que ela marcou: nunca peça para tirar.
 
-**Botox** (ou toxina) é a região `botox`, e aparece sempre na testa: pontinhos nos estilos de desenho (Rápido, Contorno) e a palavra "Botox" nos que têm texto. Testa, glabela e pés de galinha fazem parte dele: são uma região só, menos no Doses, quando ela dá uma dose para cada. Não peça a dose do Botox; se ela disser, use.
+**Botox** (ou toxina) é a região `botox`, e aparece sempre na testa: pontinhos nos estilos de desenho (Rápido, Contorno) e a palavra "Botox" nos que têm texto. Testa, glabela e pés de galinha fazem parte dele: são uma região só, menos no Doses e no Ritmo, quando ela dá uma dose para cada. Não peça a dose do Botox; se ela disser, use.
 
-**Nomes das áreas nos comandos:** botox, temporas, olheira, terco_medio (malar, maçã do rosto), nariz, bigode_chines, labios, queixo (mento), mandibula, marionete. Só no doses: testa, glabela, pes_de_galinha. **Mandíbula e queixo** já são desenhados como vão ficar (retos e projetados), e não como estão no antes. O que não está aqui (papada, pescoço, masseter…) não tem desenho: diga numa linha que fica de fora e siga.
+**Nomes das áreas nos comandos:** botox, temporas, olheira, terco_medio (malar, maçã do rosto), nariz, bigode_chines, labios, queixo (mento), mandibula, marionete. Só no doses e no ritmo: testa, glabela, pes_de_galinha. **Mandíbula e queixo** já são desenhados como vão ficar (retos e projetados), e não como estão no antes. O que não está aqui (papada, pescoço, masseter…) não tem desenho: diga numa linha que fica de fora e siga.
 
 Áreas e doses vêm sempre da pessoa. São informação clínica e vão a público com o nome da clínica, então não deduza pela foto nem complete o que faltou. As pacientes já autorizaram o uso da imagem: não pergunte sobre isso.
 
@@ -143,13 +144,13 @@ Se as fotos não servirem ou ainda forem ser feitas, veja `references/como-grava
 
 ## 3. Música (opcional)
 
-`musica <caso>` acha as batidas e o momento alto da faixa, para o depois aparecer nele. Sem música, pule esta etapa: o vídeo sai num ritmo padrão e a pessoa põe a música no Instagram.
+`musica <caso>` acha as batidas e o momento alto da faixa, para o depois aparecer nele. Sem música, pule esta etapa: o vídeo sai num ritmo padrão e a pessoa põe a música no Instagram. **O Ritmo é feito em cima da música:** nele, peça a faixa antes do vídeo (arquivo ou gravação de tela).
 
 Se ela quiser sincronia com uma faixa do Instagram, peça uma gravação de tela com a música tocando e use `musica <caso> <arquivo> --app`. O vídeo sai sem som, no tempo da faixa, e no fim você diz em que segundo ela deve começar.
 
 ## 4. Conferência
 
-1. **Leia `references/estilo-<estilo>.md`** (anotacoes, mapa, rapido, contorno, cartao, doses, foco ou cortina). Ele diz o que o estilo precisa, o comando do `plano` e o que conferir.
+1. **Leia `references/estilo-<estilo>.md`** (anotacoes, mapa, rapido, contorno, cartao, doses, foco, cortina ou ritmo). Ele diz o que o estilo precisa, o comando do `plano` e o que conferir.
 2. Rode `plano <caso> --estilo … --areas … --final "@perfil"` (`--final nenhum` se não quiser o @) e depois `previa <caso>`.
 3. **Olhe a prévia** e corrija textos em cima de olhos, nariz, boca, queixo ou das faixas vermelhas, que marcam os botões do Instagram.
 
@@ -160,7 +161,7 @@ A prévia é só para você: não mostre nem peça "ok". Ficou certa, siga diret
 1. Avise que leva uns minutos e rode `video <caso>`.
 2. Olhe a folha de quadros que o comando indica: rosto cortado, texto fora do lugar, antes e depois trocados.
 3. Entregue o arquivo do caminho impresso em `vídeo:`, com uma linha só. No celular, lembre de baixar e salvar na galeria.
-4. **Logo depois do vídeo, pergunte (seleção): "O vídeo está pronto. Quer mudar alguma coisa?"** Opções: *Ficou ótimo*, *Trocar as frases*, *Mudar as áreas* e *Outro estilo*. Mostre só o que existe no estilo: Rápido e Doses não têm frases, Cortina não tem áreas, e em Doses e Mapa a opção é *Mudar áreas ou doses*.
+4. **Logo depois do vídeo, pergunte (seleção): "O vídeo está pronto. Quer mudar alguma coisa?"** Opções: *Ficou ótimo*, *Trocar as frases*, *Mudar as áreas* e *Outro estilo*. Mostre só o que existe no estilo: Rápido e Doses não têm frases, Cortina não tem áreas, e em Doses, Mapa e Ritmo a opção é *Mudar áreas ou doses*.
 
 ## 6. Ajustes
 

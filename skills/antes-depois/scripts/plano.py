@@ -445,7 +445,7 @@ def main():
     ap.add_argument("--procedimento", action="store_true")
     ap.add_argument("--efeito", action="store_true")
     # estilo "mapa" (mapa de tratamento)
-    ap.add_argument("--estilo", choices=["anotacoes", "mapa", "rapido", "contorno", "cartao", "doses", "foco", "cortina"], default=None)
+    ap.add_argument("--estilo", choices=["anotacoes", "mapa", "rapido", "contorno", "cartao", "doses", "foco", "cortina", "ritmo"], default=None)
     ap.add_argument("--rotulos", default=None, help='cartao: "olheira=Olhar cansado|Olhar descansado; ..."; '
                                                    'foco: "terco_medio=Preenchemos|o malar; ..."')
     ap.add_argument("--chamada", default=None, help='cartao: chamada final (padrão "Agende sua avaliação")')
@@ -475,7 +475,7 @@ def main():
         sys.exit("Informe as áreas tratadas com --areas (ex.: --areas olheira,queixo).")
     if a.estilo in LIMITES:
         pedidas = [x.strip().lower().replace(" ", "_") for x in a.areas.split(",") if x.strip()]
-        n = len(set(pedidas) if a.estilo == "doses" else botox.juntar(pedidas))
+        n = len(set(pedidas) if a.estilo in ("doses", "ritmo") else botox.juntar(pedidas))
         maximo = 3 if a.estilo == "cartao" and len(estado["ordem_angulos"]) == 1 else LIMITES[a.estilo]
         if n > maximo:
             sys.exit(f"LIMITE: o estilo {a.estilo} mostra no máximo {maximo} regiões" + (" com um ângulo só" if maximo == 3 else "")
@@ -521,6 +521,23 @@ def main():
             print("  folha da música:", trab / "folha_musica.png")
         for l in plano["letreiros"]:
             print(f"  {l['ini']:5.2f}s  {l['area']}: {l['linhas'][0]}")
+        for x in plano["avisos"]:
+            print("AVISO:", x)
+        return
+    if a.estilo == "ritmo":
+        from ritmo import montar as montar_ritmo
+        plano = montar_ritmo(estado, a, cfg)
+        salvar(plano, a, estado, trab)
+        estado.setdefault("etapas", {})["plano"] = "feito"
+        gravar_json(trab / "estado.json", estado)
+        e = plano["eventos"]
+        print(f"plano (ritmo): {len(plano['areas'])} áreas em {plano['angulos'][0]}, as doses somem em {e['somem']:.2f} s, "
+              f"depois em {e['corte']:.2f} s, {e['fim']:.1f} s")
+        if plano["musica_inicio"]:
+            ini = plano["musica_inicio"]
+            print(f"  a música começa em {int(ini // 60)}:{ini % 60:04.1f}")
+        for l in plano["letreiros"]:
+            print(f"  {l['ini']:5.2f}s  {l.get('area', 'frase')}: {' / '.join(l['linhas'])}")
         for x in plano["avisos"]:
             print("AVISO:", x)
         return

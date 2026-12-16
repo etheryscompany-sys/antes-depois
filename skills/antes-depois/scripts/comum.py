@@ -15,6 +15,7 @@ FONTE = ASSETS / "Quicksand.ttf"
 # como a do vídeo de referência (a Quicksand é arredondada demais para aquele visual)
 # e (03/12) as frases do estilo foco (objeção e resposta) usam uma serifa, como no modelo
 FONTE_PAPEL = {"dose_rosto": ASSETS / "OpenSans.ttf", "frase_foco": ASSETS / "EBGaramond.ttf",
+               "dose_ritmo": ASSETS / "OpenSans.ttf", "frase_ritmo": ASSETS / "OpenSans.ttf",
                "frase_cortina": ASSETS / "EBGaramond.ttf"}  # (03/12) também nas frases do estilo cortina
 MODELO_ROSTO = ASSETS / "face_landmarker.task"
 
@@ -40,6 +41,8 @@ FONTES = {
     "dose_rosto": (400, 36),      # estilo doses: a dose em cima de cada área
     "frase_foco": (500, 60),      # estilo foco: objeção entre aspas e resposta (EB Garamond)
     "rotulo_foco": (600, 36),     # estilo foco: o que foi feito, ao lado da linha pontilhada
+    "frase_ritmo": (600, 46),     # estilo ritmo: a objeção no alto (Open Sans, como as doses)
+    "dose_ritmo": (600, 44),      # estilo ritmo: só o número da dose
     "frase_cortina": (500, 50),   # estilo cortina: as duas frases no peito (EB Garamond)
 }
 
@@ -53,7 +56,7 @@ def entrelinha(papel):
 
 # Máximo de regiões nos estilos que mostram todos os textos juntos na tela. Nos que mostram uma área por vez
 # (mapa, foco, rapido) ou não escrevem nelas (contorno, cortina) não há limite.
-LIMITES = {"anotacoes": 5, "cartao": 5, "doses": 6}
+LIMITES = {"anotacoes": 5, "cartao": 5, "doses": 6, "ritmo": 6}
 
 # Zonas que a interface do Reels cobre (x0, y0, x1, y1 em fração da tela).
 ZONAS = [

@@ -967,7 +967,7 @@ def quadro_final(base, plano, t, claros, cache):
         km = chave_rapido(plano, t)
     elif plano.get("estilo") == "doses":
         km = ("sombra", round(sombra_em(plano, t), 2))  # as doses vão com os textos fixos
-    elif plano.get("estilo") == "cortina":
+    elif plano.get("estilo") in ("cortina", "ritmo"):
         km = ("cortina",)  # só as frases e o @, que vão com os textos fixos
     else:
         km = estado_anotacoes(plano, t)
@@ -994,7 +994,7 @@ def quadro_final(base, plano, t, claros, cache):
                 _SPRITES["vinheta"] = (0.7 + 0.3 * np.clip(d, 0, 1))[..., None]
             f_ = 1 - plano["sombra"]["forca"] * km[1] * _SPRITES["vinheta"]
             frame = (frame.astype(np.float32) * f_).astype(np.uint8)
-    elif plano.get("estilo") == "cortina":
+    elif plano.get("estilo") in ("cortina", "ritmo"):
         pass
     else:
         if cache.get("anot_k") != km:
@@ -1030,7 +1030,7 @@ def juntar(quadros):
 def previa(trab, estado, plano):
     """Imagem com as faixas do Instagram e os tempos, só para conferir antes de desenhar o vídeo."""
     base = Base(trab, estado)
-    if plano.get("estilo") in ("mapa", "rapido", "contorno", "cartao", "doses", "foco", "cortina"):
+    if plano.get("estilo") in ("mapa", "rapido", "contorno", "cartao", "doses", "foco", "cortina", "ritmo"):
         # mapa: uma prévia por região; rapido: uma por marcação (capa, cada área, setas, depois, tela dividida)
         if plano["estilo"] == "mapa":
             momentos = [(r["fim"] - 0.35, f"{i + 1}. {r['area']}  {r['chegada']:.1f}s") for i, r in enumerate(plano["regioes"])]
@@ -1042,6 +1042,10 @@ def previa(trab, estado, plano):
             momentos = [(plano["eventos"]["corte"] - 0.4, "doses: " + ", ".join(plano["areas"]))]
             momentos += [((sg["ini"] + sg["fim"]) / 2, f"{sg['angulo']} {sg['estado']}  {sg['ini']:.1f}s")
                          for sg in plano["segmentos"] if sg["ini"] >= plano["eventos"]["corte"]]
+        elif plano["estilo"] == "ritmo":
+            e = plano["eventos"]
+            momentos = [(e["doses"] + 0.02, "1ª dose"), (e["somem"] - 0.05, "doses: " + ", ".join(plano["areas"])),
+                        (e["corte"] + 0.1, f"depois  {e['corte']:.2f}s"), (e["volta"], "depois, mais perto")]
         elif plano["estilo"] == "cortina":
             e = plano["eventos"]
             momentos = [(e["corte"] - 0.4, "antes + 1ª frase"), (e["corte"] + 1.2, f"depois + 2ª frase  {e['corte']:.1f}s"),
@@ -1112,7 +1116,7 @@ def plano_de_teste(plano, estado):
         segs = [sg for sg in plano["segmentos"] if sg["ini"] < plano["eventos"]["corte"] + 0.01][:2]
         return dict(plano, segmentos=segs, eventos=dict(plano["eventos"], fim=segs[-1]["fim"], saida=segs[-1]["fim"]),
                     final=None, musica_embutida=False)
-    if plano.get("estilo") in ("rapido", "cortina"):
+    if plano.get("estilo") in ("rapido", "cortina", "ritmo"):
         return dict(plano, musica_embutida=False)  # já é curto: o teste é o próprio vídeo, sem música
     if plano.get("estilo") == "mapa":
         from mapa import plano_teste
@@ -1237,9 +1241,10 @@ def video(trab, caso, estado, plano, teste=False, limite=0):
     if mus:
         mp = Path(mus) if Path(mus).is_absolute() else caso / mus
         # música mais curta que o vídeo: repete; o corte é sempre na duração exata do vídeo
+        some = plano.get("musica_saida", 1.0)  # quanto a música leva para sumir no fim
         ini_m = float(plano.get("musica_inicio") or 0.0)  # a faixa pode começar adiantada (virada no depois)
         cmd += ["-stream_loop", "-1", "-ss", f"{ini_m:.3f}", "-i", str(mp), "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "192k",
-                "-af", f"afade=t=out:st={max(0, fim - 1.0):.2f}:d=1.0"]
+                "-af", f"afade=t=out:st={max(0, fim - some):.2f}:d={some}"]
     cmd += ["-t", f"{n / FPS:.3f}", "-c:v", "copy", "-movflags", "+faststart", str(dest)]
     if subprocess.run(cmd).returncode != 0:
         sys.exit("FFmpeg falhou ao juntar o vídeo.")

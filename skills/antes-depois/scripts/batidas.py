@@ -74,8 +74,31 @@ def analisar(x):
         "batidas": [round(b, 3) for b in grade],
         "compassos": [round(b, 3) for b in compassos],
         "pontos_altos": altos,      # [[s, nota], ...] do melhor para o pior: onde a música vira
+        "toques": toques(x),        # [[s, força], ...] toda pancada que se ouve, com tempo fino (estilo ritmo)
         "energia": energia,         # energia sentida a cada 0,1 s (para desenhar a onda)
     }
+
+
+def toques(x):
+    """Toda pancada que se ouve, inclusive as agudas (palma, prato), com precisão de 5 ms: subida do som em escala
+    log. Serve para elementos que entram secos no tempo da música."""
+    hop, win = int(SR * 0.005), 512
+    if len(x) < win * 4:
+        return []
+    jan = np.hanning(win).astype(np.float32)
+    L = np.log1p(50 * np.array([np.abs(np.fft.rfft(x[i:i + win] * jan)) for i in range(0, len(x) - win, hop)]))
+    f = np.maximum(L[2:] - L[:-2], 0).sum(1)
+    f = f / (np.percentile(f, 99.5) + 1e-9)
+    out = []
+    for i in range(3, len(f) - 3):
+        if f[i] >= 0.6 and f[i] == f[i - 3:i + 4].max():
+            t = round((i * hop + win / 2) / SR, 3)
+            if out and t - out[-1][0] < 0.08:
+                if f[i] > out[-1][1]:
+                    out[-1] = [t, round(min(float(f[i]), 1.5), 2)]
+            else:
+                out.append([t, round(min(float(f[i]), 1.5), 2)])
+    return out
 
 
 def pontos_altos(x, fluxo, compassos, pulso, batidas=(), ataques=()):
