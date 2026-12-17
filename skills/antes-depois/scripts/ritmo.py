@@ -1,10 +1,11 @@
-"""Estilo "ritmo" (~13 s): tudo na batida. A objeção entre aspas fica no alto do antes, as doses (só o número)
+"""Estilo "ritmo" (~12 s): tudo na batida. A objeção entre aspas fica no alto do antes, as doses (só o número)
 entram secas, uma a cada duas batidas, somem juntas no respiro da música, e o depois entra em corte seco na volta
-dela, com um zoom que vai e volta no tempo.
+dela, aproximando bem devagar. Com mais de um ângulo, os outros depois entram em seguida, também na batida.
 
-Desenho medido quadro a quadro num vídeo de referência (16/12/2026, 8,2 s): a foto do antes desliza de leve e muda
-de direção nas batidas; a frase e as doses ficam paradas na tela; nada entra com fade; o depois fica parado, aproxima
-8,5% e recua. O andamento é a metade do da referência: no dela o dono achou "muito rápido" (dava ~0,4 s por dose).
+Desenho medido quadro a quadro num vídeo de referência (16/12/2026, 8,2 s). Três coisas são diferentes dele, porque o
+dono pediu: o andamento é mais calmo ("muito rápido": dava ~0,4 s por dose); a foto do antes não desliza ("porque a
+imagem tá mexendo?") e o resultado só aproxima, bem devagar, em vez de ir e voltar; e a música toca uma vez, inteira,
+sem emenda ("você ficou cortando ela"): se a faixa for curta, é o vídeo que cabe nela.
 Chamado pelo plano.py com --estilo ritmo. O lugar de cada dose segue o ângulo do rosto, com as medidas que o dono
 corrigiu na skill caso-narrado em 14/12 (ver lugar()).
 """
@@ -22,16 +23,16 @@ from plano import FEICOES, OVAL
 
 FRASE = ["“Você já é bonita,", "não precisa de procedimentos”"]
 FRASE_TOPO = 0.186  # altura da frase na tela (fração)
-# o caminho da foto do antes, em px de tela a 1080: um ponto a cada duas batidas, terminando parada. É 3/4 do tamanho do
-# da referência: os números ficam parados na tela, e assim nunca saem de cima da área (no máximo ~0,2 u)
-CAMINHO = [(33, 17), (33, 46), (33, 34), (16, 34), (19, 18), (0, 22), (0, 34), (0, 0)]
-ROSTO, ZOOM_IDA, ZOOM_VOLTA = 0.52, 1.085, 0.984  # rosto na altura da tela; zoom do depois
+ROSTO = 0.52     # altura do rosto na tela
 PULSO = 0.52    # a batida, sem música
 LER = 1.8       # a frase sozinha, antes da 1ª dose
 PASSO = 1.04    # entre uma dose e outra (duas batidas de uma música comum)
 SEGURA = 1.25   # todas as doses na tela
 RESPIRO = 0.8   # o rosto limpo, antes do depois
-FASE = 2.08     # cada parte do depois: parado, aproxima, recua
+DEPOIS = 4.16   # o resultado
+FOTO = 4        # batidas de cada depois, quando há mais de um ângulo
+ZOOM, ZOOM_MAX = 0.014, 1.08  # o resultado aproxima bem devagar, só para a frente: 1,4% por segundo (dono, 17/12)
+LER_MIN, DEPOIS_MIN = 0.35, 2.0  # o mínimo, quando a faixa é curta e o vídeo precisa caber nela
 
 
 def no_quadro(t):
@@ -117,10 +118,19 @@ class Musica:
         c = [b for b in self.batidas if abs(b - t) <= j]
         return min(c, key=lambda b: abs(b - t)) if c else t
 
-    def pancada(self, a, b, alvo_):
-        """A pancada mais forte entre a e b, com desconto por se afastar do tempo previsto."""
-        c = [(f - 0.5 * abs(t - alvo_) / max((b - a) / 2, 0.1), t) for t, f in self.toques if a <= t <= b]
-        return max(c)[1] if c else self.perto(alvo_, (b - a) / 2)
+    def grade(self, corte, ate):
+        """(pulso, fase, par): a batida regular, a que se bate o pé, entre o começo do vídeo e 'ate', contada para
+        trás a partir do depois. 'par' diz se as batidas fortes estão a um número par de batidas dele. Pancada solta
+        (contratempo, sílaba) não entra na conta: dose em cima dela parece fora da música (17/12)."""
+        T = np.array([[t, f] for t, f in self.toques if t <= ate])
+        if len(T) < 4:
+            return self.pulso, 0.0, True
+        peso = lambda p, d, t=T: (t[:, 1] * np.exp(-(((t[:, 0] - d + p / 2) % p - p / 2) / 0.022) ** 2)).sum()
+        # presa no instante do depois: ele é a pancada que se ouve, e as outras batidas contam dele
+        c = [(peso(p, corte + e) - 4 * abs(e), p, e) for p in np.arange(0.97, 1.03, 0.001) * self.pulso
+             for e in np.arange(-0.03, 0.031, 0.005)]
+        _, p, e = max(c)
+        return float(p), float(e), bool(peso(2 * p, corte + e) >= peso(2 * p, corte + e + p))
 
 
 def deslocar(m, off):
@@ -130,56 +140,21 @@ def deslocar(m, off):
     return n
 
 
-def emendar(m, antes, depois, virada):
-    """Faixa curta para o vídeo: alonga repetindo compassos inteiros dela, sem a pessoa ouvir a emenda. Abre com o
-    trecho que vem depois da volta (o mais cheio, quase sempre sem letra), toca a subida inteira, e o depois entra na
-    volta. Devolve (trechos da faixa em s, a música já no tempo do vídeo, o instante do depois), ou None."""
+def caber(m, n, natural, virada, resultado=DEPOIS):
+    """Faixa mais curta que o vídeo: ela toca uma vez, do começo ao fim, e o vídeo cabe nela. Devolve o instante do
+    depois: a volta da música (cheio depois de vazio) que ainda deixa ver as doses e o resultado."""
     mus = Musica(m)
-    B, dur = mus.batidas, mus.dur
+    minimo = LER_MIN + mus.pulso * (n + 1) - 0.05  # uma dose por batida, e duas batidas com todas na tela
+    c = [t for t in sorted(set(mus.batidas) | set(mus.compassos)) if t >= minimo and mus.dur - t >= DEPOIS_MIN]
+    if not c:
+        raise SystemExit(f"a faixa tem só {mus.dur:.0f} s e não cabe um vídeo com {n} áreas: peça um trecho de "
+                         f"{natural + resultado:.0f} s ou mais (ela nunca é cortada nem repetida).")
+    pa = escolher_virada(m, virada)
+    if virada and pa is not None:
+        return min(c, key=lambda t: abs(t - pa))
     en = m.get("energia") or []
     media = lambda a, b: float(np.mean(en[max(int(a * 10), 0):max(int(b * 10), 1)] or [0.0]))
-    compasso = lambda b: any(abs(b - c) < 0.05 for c in mus.compassos)
-    cand = [i for i, b in enumerate(B) if compasso(b) and b - B[0] >= 1.0 and i + 4 < len(B)]
-    if not cand:
-        return None
-    pa = escolher_virada(m, virada)
-    if pa is not None and any(abs(B[i] - pa) < 0.1 for i in cand):
-        v = min(cand, key=lambda i: abs(B[i] - pa))
-    else:  # a volta: cheio depois de vazio
-        v = max(cand, key=lambda i: media(B[i], B[i] + 0.5) - media(B[i] - 1.0, B[i]) + 0.5 * mus.forca(B[i]))
-    partes, total = [(0, v)], B[v] - B[0]
-    while total < antes - 0.15 and len(partes) < 8:
-        i0 = partes[0][0]
-        falta = math.ceil((antes - 0.15 - total) / mus.pulso)
-        fins = [e for e in range(v + 1, len(B)) if (e - i0) % 4 == 0]  # entra na mesma batida do compasso
-        if not fins:
-            return None
-        e = next((e for e in fins if e - falta >= v), fins[-1])
-        partes.insert(0, (max(v, e - falta), e))
-        total += B[e] - B[partes[0][0]]
-    trechos = [[B[a], B[b]] for a, b in partes]
-    resta = depois - (dur - B[v])
-    while resta > 0.1 and len(trechos) < 16:
-        e = min(v + 4 * math.ceil(resta / (4 * mus.pulso)), v + 4 * ((len(B) - 1 - v) // 4))
-        trechos.append([B[v], B[e]])
-        resta -= B[e] - B[v]
-    trechos.append([B[v], dur])
-    juntos = [trechos[0]]
-    for a, b in trechos[1:]:  # trechos seguidos na própria faixa viram um só
-        if abs(juntos[-1][1] - a) < 0.001:
-            juntos[-1][1] = b
-        else:
-            juntos.append([a, b])
-    n = {"pulso": mus.pulso, "toques": [], "batidas": [], "compassos": []}
-    t0 = 0.0
-    for a, b in juntos:
-        dentro = lambda t: a - 0.004 <= t < b - 0.004
-        n["toques"] += [[round(max(t - a, 0) + t0, 3), f] for t, f in mus.toques if dentro(t)]
-        for c in ("batidas", "compassos"):
-            n[c] += [round(max(t - a, 0) + t0, 3) for t in getattr(mus, c) if dentro(t)]
-        t0 += b - a
-    n["duracao"] = t0
-    return [[round(a, 3), round(b, 3)] for a, b in juntos], n, total
+    return max(c, key=lambda t: media(t, t + 0.5) - media(t - 1.0, t) + 0.5 * mus.forca(t))
 
 
 def hora_do_depois(m, natural, virada):
@@ -201,15 +176,14 @@ def hora_do_depois(m, natural, virada):
     return 0.0, max(c, key=lambda t: mus.forca(t) + 0.5 * (t in mus.compassos) - 0.5 * abs(t - natural))
 
 
-def enquadrar(P, info, s, folga):
-    """Centro da câmera com o rosto no lugar, sem a foto acabar dentro da tela nem com o deslize (folga em px de tela)."""
+def enquadrar(P, info, s):
+    """Centro da câmera com o rosto no lugar, sem a foto acabar dentro da tela."""
     x0, y0, x1, y1 = limites_da_foto(info)
     ov = P[OVAL, :2]
     meio = (ov.min(0) + ov.max(0)) / 2
     prende = lambda v, a, b: float(np.clip(v, a, b)) if a <= b else (a + b) / 2
-    fx_, fy_ = folga  # o deslize leva a foto para a direita e para baixo: a sobra é na esquerda e em cima
-    return (prende(meio[0], x0 + (W / 2 + fx_) / s, x1 - W / 2 / s),
-            prende(meio[1] + 0.04 * H / s, y0 + (H / 2 + fy_) / s, y1 - H / 2 / s))
+    return (prende(meio[0], x0 + W / 2 / s, x1 - W / 2 / s),
+            prende(meio[1] + 0.04 * H / s, y0 + H / 2 / s, y1 - H / 2 / s))
 
 
 def montar(estado, a, cfg):
@@ -236,29 +210,41 @@ def montar(estado, a, cfg):
 
     # ---------- tempos ----------
     n = len(areas)
-    m, inicio, trechos = estado.get("musica"), 0.0, None
+    m, inicio, curta = estado.get("musica"), 0.0, False
     tem = bool(m and m.get("batidas"))
     pulso = float((m or {}).get("pulso") or PULSO) if tem else PULSO
     em_batidas = lambda t: max(1, round(t / pulso))
     k, pedido = 1.0, None
+    natural = LER + PASSO * (n - 1) + SEGURA + RESPIRO
+    outros = [x for x in angs if x != A and estado["angulos"][x].get("depois")]  # os outros depois, no fim
+    resultado = max(DEPOIS, FOTO * pulso * (1 + len(outros)))
     if getattr(a, "duracao", None):  # o tamanho que a pessoa pediu muda o andamento, e tudo continua na batida
         from duracao import segundos
         pedido = segundos(a.duracao)
-        k = pedido / (LER + PASSO * (n - 1) + SEGURA + RESPIRO + 3 * FASE + 0.2)
+        k = pedido / (natural + resultado)
         if k < 0.5:
             k, pedido = 0.5, None
             avisos.append("não dá para encurtar tanto sem atropelar as doses")
-    passo, fase = em_batidas(PASSO * k), max(2, em_batidas(FASE * k))
-    primeira = math.ceil(LER * k / pulso)
-    antes = pulso * (primeira + passo * (n - 1)) + (SEGURA + RESPIRO) * k
-    depois = pulso * 3 * fase + 0.2 if pedido is None else pedido - antes + pulso
+    passo = min((1, 2, 4), key=lambda x: abs(x * pulso - PASSO * k))  # 3 batidas atravessam o compasso
+    primeira, segura, respiro = math.ceil(LER * k / pulso), max(2, em_batidas(SEGURA * k)), em_batidas(RESPIRO * k)
+    while pedido and passo > 1 and pulso * (primeira + passo * (n - 1) + segura + respiro) > 0.75 * pedido:
+        passo //= 2
+    antes = pulso * (primeira + passo * (n - 1) + segura + respiro)
+    depois = resultado * k if pedido is None else pedido - antes
     if tem:
         inicio, corte = hora_do_depois(m, antes, getattr(a, "virada", None))
         dela = deslocar(m, inicio) if inicio else m
-        if m.get("origem") != "app" and dela["duracao"] < corte + depois - 0.3:
-            feito = emendar(m, antes, depois, getattr(a, "virada", None))
-            if feito:
-                (trechos, dela, corte), inicio = feito, 0.0
+        curta = m.get("origem") != "app" and dela["duracao"] < corte + depois - 0.3
+        if curta and m["duracao"] >= corte + depois - 0.3 and getattr(a, "virada", None) is None:
+            inicio, dela = 0.0, m  # a faixa inteira dá: começa do começo
+            corte = hora_do_depois(dict(m, pontos_altos=[]), antes, None)[1]
+            curta = m["duracao"] < corte + depois - 0.3
+        if curta:
+            inicio, dela = 0.0, m
+            corte = caber(m, n, antes, getattr(a, "virada", None), resultado)
+            k = min(1.0, corte / antes)
+            avisos.append(f"a faixa tem {m['duracao']:.0f} s: ela toca inteira, sem corte, e o vídeo fica do tamanho dela. "
+                          f"Com um trecho de {antes + depois:.0f} s ou mais, as doses entram com mais calma")
     else:
         grade = [round(x * pulso, 3) for x in range(400)]
         dela = {"batidas": grade, "toques": [[t, 1.0] for t in grade], "pulso": pulso, "duracao": 1e9}
@@ -266,57 +252,67 @@ def montar(estado, a, cfg):
     mus = Musica(dela)
     if (m or {}).get("origem") == "app":
         mus.dur = 1e9
-    somem = mus.pancada(corte - 1.15, corte - 0.5, corte - RESPIRO)
-    bat = [b for b in mus.batidas if 0.3 < b <= somem - 0.9 * min(k, 1.0)]
-    while passo > 1 and (n - 1) * passo + 1 > len([b for b in bat if b >= 0.9]):
-        passo -= 1
-    if (n - 1) * passo + 1 <= len(bat):  # uma dose a cada `passo` batidas, com a frase lida antes
-        i = min(min(range(len(bat)), key=lambda j: abs(bat[j] - primeira * pulso)), len(bat) - 1 - (n - 1) * passo)
-        # há batida sem som nenhum na faixa: a dose vai para a pancada que se ouve ali perto
-        entram = [mus.fino(bat[i + j * passo], min(0.17, 0.3 * mus.pulso)) for j in range(n)]
+    # as doses contam para trás a partir do depois, sempre em batidas inteiras: é o que faz o vídeo soar junto com a
+    # música. Faltou batida (faixa curta): sai o respiro, depois o passo encurta
+    pulso, fase, par = mus.grade(corte, min(corte + depois, mus.dur))
+    cabem = int((corte - LER_MIN) / pulso + 0.05)
+    while passo > 1 and passo * (n - 1) + segura + respiro > cabem:
+        passo //= 2
+    while respiro > 0 and passo * (n - 1) + segura + respiro > cabem:
+        respiro -= 1
+    segura = max(1, min(segura, cabem - passo * (n - 1) - respiro))
+    if passo > 1 and par != ((segura + respiro) % 2 == 0):  # uma dose a cada duas batidas: nas fortes
+        segura += 1 if passo * (n - 1) + segura + respiro < cabem else -1
+    if passo * (n - 1) + segura + respiro <= cabem:
+        conta = lambda x: corte + fase - x * pulso
+        entram = [mus.fino(conta(respiro + segura + passo * (n - 1 - j)), 0.03) for j in range(n)]
+        somem = mus.fino(conta(respiro), 0.03) if respiro else corte
     else:
-        entram = [0.5 + (somem - 1.0) * j / max(n - 1, 1) for j in range(n)]
-    anda = max(1, em_batidas(PASSO * max(k, 1.0)))
-    nos = [0.0] + [b for j, b in enumerate([b for b in mus.batidas if 0.3 < b <= corte - 0.35][::-1]) if j % anda == 0][::-1]
-    if len(nos) > 2 and nos[1] < 0.6 * anda * pulso:
-        nos.pop(1)
-    if pedido:  # o que sobra do tamanho pedido é do depois
-        fase = max(2, int((pedido - corte - 0.1) / (3 * pulso)))
-    para = mus.perto(corte + fase * pulso)
-    ida = mus.perto(para + fase * pulso)
-    volta = mus.perto(ida + fase * pulso)
-    fim = min(max(volta + 0.2, pedido or 0), mus.dur)
-    corte, somem, para, ida, volta, fim = (no_quadro(t) for t in (corte, somem, para, ida, volta, fim))
-    entram = [no_quadro(t) for t in entram]
+        avisos.append("doses demais para o tempo que há: elas entram mais depressa que a batida")
+        somem = corte
+        entram = [LER_MIN + (corte - 1.0 - LER_MIN) * j / max(n - 1, 1) for j in range(n)]
+    fim = mus.dur if curta else pedido or mus.perto(corte + depois) + 0.2
+    fim = min(fim, mus.dur)
+    # os outros depois dividem o tempo por igual, em número par de batidas contadas do refrão (as fortes)
+    batidas_foto = max(2, 2 * int(((fim - corte) / pulso + 0.3) / (1 + len(outros)) / 2))
+    while outros and (batidas_foto * len(outros) + 1.8) * pulso > fim - corte:
+        avisos.append(f"o depois de {outros.pop()} não coube no tempo da música")
+    trocas = [corte] + [mus.fino(corte + fase + batidas_foto * pulso * (j + 1), 0.03) for j in range(len(outros))] + [fim]
+    corte, somem, fim = (no_quadro(t) for t in (corte, somem, fim))
+    entram, trocas = [no_quadro(t) for t in entram], [no_quadro(t) for t in trocas]
 
-    # ---------- câmera ----------
-    alt_rosto = float(np.linalg.norm(P[10, :2] - P[152, :2])) * 1.12
-    passos = np.array(CAMINHO, float)
-    folga = (float(passos[:, 0].max()), float(passos[:, 1].max()))
-    s = ROSTO * H / alt_rosto
-    for info, f in ((ang["antes"], folga), (ang["depois"], (0, 0))):  # a foto cobre a tela inteira
-        x0, y0, x1, y1 = limites_da_foto(info)
-        k = 1.0 if info is ang["antes"] else 1 / ZOOM_VOLTA
-        s = max(s, k * (W + f[0]) / (x1 - x0), k * (H + f[1]) / (y1 - y0))
-    cx, cy = enquadrar(P, ang["antes"], s, folga)
-    dx, dy = enquadrar(PD, ang["depois"], s * ZOOM_VOLTA, (0, 0))
-    # um ponto do caminho a cada duas batidas, do fim para o começo
-    pts = passos[-len(nos):] if len(nos) <= len(passos) else \
-        np.array([passos[1 + (k % 5)] for k in range(len(nos) - len(passos))] + list(passos))
-    cam = lambda p: [round(cx - p[0] / s, 2), round(cy - p[1] / s, 2), round(s, 4)]
-    seg = []
-    cena = lambda est, ini, f, de, ate: seg.append({"tipo": "foto", "angulo": A, "estado": est, "ini": ini, "fim": f,
-                                                   "camera": {"de": de, "para": ate, "curva": "linear"}})
-    nos = [no_quadro(t) for t in nos]
-    for k in range(len(nos) - 1):
-        cena("antes", nos[k], nos[k + 1], cam(pts[k]), cam(pts[k + 1]))
-    cena("antes", nos[-1], corte, cam(pts[-1]), cam(pts[-1]))
-    d = lambda z: [round(dx, 2), round(dy, 2), round(s * z, 4)]
-    cena("depois", corte, para, d(1), d(1))
-    cena("depois", para, ida, d(1), d(ZOOM_IDA))
-    cena("depois", ida, volta, d(ZOOM_IDA), d(ZOOM_VOLTA))
-    if fim > volta:
-        cena("depois", volta, fim, d(ZOOM_VOLTA), d(ZOOM_VOLTA))
+    # ---------- câmera: o antes parado, o resultado aproximando bem devagar ----------
+    def escala(pts, infos):
+        z = ROSTO * H / (float(np.linalg.norm(pts[10, :2] - pts[152, :2])) * 1.12)
+        for info in infos:  # a foto cobre a tela inteira
+            x0, y0, x1, y1 = limites_da_foto(info)
+            z = max(z, W / (x1 - x0), H / (y1 - y0))
+        return z
+
+    def cena(angulo, est, pts, z, ini, f):
+        cx, cy = enquadrar(pts, estado["angulos"][angulo][est], z)
+        de = [round(cx, 2), round(cy, 2), round(z, 4)]
+        perto = min(1 + ZOOM * (f - ini), ZOOM_MAX) if est == "depois" else 1.0
+        seg.append({"tipo": "foto", "angulo": angulo, "estado": est, "ini": ini, "fim": f,
+                    "camera": {"de": de, "para": [de[0], de[1], round(z * perto, 4)], "curva": "linear"}})
+        return de
+
+    seg, s = [], escala(P, (ang["antes"], ang["depois"]))
+    cam = {"antes": cena(A, "antes", P, s, 0.0, corte)}
+    cena(A, "depois", PD, s, corte, trocas[1])
+    for j, x in enumerate(outros, 1):
+        o = estado["angulos"][x]
+        pts = o["pontos_depois"] if o["pontos_depois"] is not None else o["pontos_antes"]
+        if pts is None:  # rosto não achado: a foto inteira
+            x0, y0, x1, y1 = limites_da_foto(o["depois"])
+            z = max(W / (x1 - x0), H / (y1 - y0))
+            c = [round((x0 + x1) / 2, 2), round((y0 + y1) / 2, 2)]
+            seg.append({"tipo": "foto", "angulo": x, "estado": "depois", "ini": trocas[j], "fim": trocas[j + 1],
+                        "camera": {"de": c + [round(z, 4)], "para": c + [round(z * min(1 + ZOOM * (trocas[j + 1] - trocas[j]), ZOOM_MAX), 4)],
+                                   "curva": "linear"}})
+            continue
+        pts = np.array(pts)
+        cena(x, "depois", pts, escala(pts, (o["depois"],)), trocas[j], trocas[j + 1])
 
     # ---------- textos ----------
     if a.gancho:
@@ -335,18 +331,12 @@ def montar(estado, a, cfg):
     letreiros = [{"linhas": linhas, "papel": "frase_ritmo", "ini": 0.0, "fim": corte, "fade": 0, "centro_topo": [W / 2, topo]}]
     caixas = [(W / 2 - larg / 2 - 20, topo - 10, W / 2 + larg / 2 + 20, topo + entrelinha("frase_ritmo") * len(linhas) + 10)]
 
-    def camera_media(ini):
-        """No meio do caminho que a foto faz enquanto a dose está na tela: o número, parado, fica em cima da área."""
-        ts = np.linspace(ini, somem, 48)
-        cs = [np.interp(ts, nos, pts[:, j]) for j in (0, 1)]
-        return cam([(c.min() + c.max()) / 2 for c in cs])
-
     papel = "dose_ritmo"
     f = fonte(papel)
     alt = FONTES[papel][1] * 1.15
     toca = lambda b, lista: any(min(b[2], c[2]) > max(b[0], c[0]) and min(b[3], c[3]) > max(b[1], c[1]) for c in lista)
     for ar, t in zip(areas, entram):
-        cam_t = camera_media(t)
+        cam_t = cam["antes"]
         bruto = doses.get(ar)
         if ar == botox.AREA:
             txt = botox.texto(bruto)
@@ -379,9 +369,9 @@ def montar(estado, a, cfg):
     if not m:
         avisos.append("sem música: o ritmo é fixo. Este estilo rende muito mais com uma faixa (peça a música)")
     plano = {"estilo": "ritmo", "angulos": [A], "segmentos": seg, "letreiros": letreiros, "anotacoes": [],
-             "eventos": {"fim": fim, "saida": fim, "corte": corte, "doses": entram[0], "somem": somem, "ida": para, "volta": ida},
-             "final": a.final, "final_topo": round(H * 0.74, 1), "musica_inicio": round(inicio, 3), "musica_saida": 0.12, **({"musica_trechos": trechos} if trechos else {}),
+             "eventos": {"fim": fim, "saida": fim, "corte": corte, "doses": entram[0], "somem": somem},
+             "final": a.final, "final_topo": round(H * 0.74, 1), "musica_inicio": round(inicio, 3), "musica_saida": 0.12,
              "musica_embutida": bool(m) and m.get("origem") != "app", "avisos": avisos, "areas": areas}
-    if m and not trechos:
+    if m:
         plano["virada"] = round(inicio + corte, 3)
     return plano

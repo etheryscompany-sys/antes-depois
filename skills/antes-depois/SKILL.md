@@ -2,7 +2,7 @@
 name: antes-depois
 description: Cria vídeo vertical de antes e depois de harmonização facial (Reels, TikTok) em 9 estilos, com fotos ou vídeos. Use sempre que pedirem antes e depois ou vídeo do resultado de uma paciente.
 metadata:
-  version: "32"
+  version: "33"
 ---
 
 # Antes e depois
@@ -90,7 +90,7 @@ Na segunda pergunta, diga como é cada um, mais ou menos o tempo e quantas regi�
 | Estilo | Como é | Tempo | Regiões |
 |---|---|---|---|
 | **Cortina** | o antes desliza para o depois e os dois ficam lado a lado | 12 s | sem limite (não marca nada) |
-| **Ritmo** | uma objeção na tela, a dose de cada área na batida da música e o depois | 15 s | até 6, com a dose |
+| **Ritmo** | uma objeção na tela, a dose de cada área na batida da música e o depois | 12 s | até 6, com a dose |
 | **Rápido** | marcações na batida, sem texto | 10 s | sem limite |
 | **Contorno** | linhas brancas no rosto e uma frase | 15 s | sem limite |
 | **Foco** | abre desfocado com uma objeção e mostra o que foi feito, uma área por vez | 20 s | sem limite |
@@ -144,7 +144,7 @@ Se as fotos não servirem ou ainda forem ser feitas, veja `references/como-grava
 
 ## 3. Música (opcional)
 
-`musica <caso>` acha as batidas e o momento alto da faixa, para o depois aparecer nele. Sem música, pule esta etapa: o vídeo sai num ritmo padrão e a pessoa põe a música no Instagram. **O Ritmo é feito em cima da música:** nele, peça a faixa antes do vídeo (arquivo ou gravação de tela).
+`musica <caso>` acha as batidas e o momento alto da faixa, para o depois aparecer nele. Sem música, pule esta etapa: o vídeo sai num ritmo padrão e a pessoa põe a música no Instagram. **O Ritmo é feito em cima da música:** nele, peça a faixa antes do vídeo (arquivo ou gravação de tela), com 15 s ou mais.
 
 Se ela quiser sincronia com uma faixa do Instagram, peça uma gravação de tela com a música tocando e use `musica <caso> <arquivo> --app`. O vídeo sai sem som, no tempo da faixa, e no fim você diz em que segundo ela deve começar.
 

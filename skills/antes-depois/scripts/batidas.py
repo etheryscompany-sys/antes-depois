@@ -262,6 +262,9 @@ def main():
     trab = pasta_trabalho(caso)
     if len(args) > 1:
         arq = Path(args[1])
+        if not arq.exists() and (caso / args[1]).exists():  # só o nome de um arquivo que está na pasta do caso
+            arq = caso / args[1]
+        arq = arq.resolve()  # guardado por inteiro: o vídeo é montado a partir de outra pasta
     else:
         musicas = sorted(p for p in caso.iterdir() if p.suffix.lower() in EXT_AUDIO)
         if not musicas:  # gravação de tela da música do app, ex.: "musica-instagram.mp4"
