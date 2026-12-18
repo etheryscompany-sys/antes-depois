@@ -426,7 +426,7 @@ def linha_do_tempo(n_anot, angulos, estado, curta=False, teste=False):
 
 
 def salvar(plano, a, estado, trab):
-    if a.duracao and plano.get("estilo") != "ritmo":  # o tamanho que a pessoa pediu (o ritmo já monta nele)
+    if a.duracao and plano.get("estilo") not in ("ritmo", "roleta"):  # o tamanho que a pessoa pediu (esses dois já montam nele)
         import duracao
         duracao.ajustar(plano, duracao.segundos(a.duracao), estado)
     gravar_json(trab / "plano.json", plano)
@@ -436,7 +436,7 @@ def main():
     utf8()
     ap = argparse.ArgumentParser()
     ap.add_argument("caso")
-    ap.add_argument("--areas", default="", help="obrigatório em todos os estilos, menos no cortina")
+    ap.add_argument("--areas", default="", help="obrigatório em todos os estilos, menos no cortina e no roleta")
     ap.add_argument("--abertura", default=None)
     ap.add_argument("--tempo", default=None)
     ap.add_argument("--final", default=None, help='"nenhum" desliga o @ da configuração')
@@ -445,7 +445,7 @@ def main():
     ap.add_argument("--procedimento", action="store_true")
     ap.add_argument("--efeito", action="store_true")
     # estilo "mapa" (mapa de tratamento)
-    ap.add_argument("--estilo", choices=["anotacoes", "mapa", "rapido", "contorno", "cartao", "doses", "foco", "cortina", "ritmo"], default=None)
+    ap.add_argument("--estilo", choices=["anotacoes", "mapa", "rapido", "contorno", "cartao", "doses", "foco", "cortina", "ritmo", "roleta"], default=None)
     ap.add_argument("--rotulos", default=None, help='cartao: "olheira=Olhar cansado|Olhar descansado; ..."; '
                                                    'foco: "terco_medio=Preenchemos|o malar; ..."')
     ap.add_argument("--chamada", default=None, help='cartao: chamada final (padrão "Agende sua avaliação")')
@@ -471,7 +471,7 @@ def main():
     if "angulos" not in estado:
         sys.exit("Rode o preparar.py antes.")
     a.estilo = a.estilo or cfg.get("estilo") or "anotacoes"
-    if a.estilo != "cortina" and not a.areas.strip():
+    if a.estilo not in ("cortina", "roleta") and not a.areas.strip():
         sys.exit("Informe as áreas tratadas com --areas (ex.: --areas olheira,queixo).")
     if a.estilo in LIMITES:
         pedidas = [x.strip().lower().replace(" ", "_") for x in a.areas.split(",") if x.strip()]
@@ -541,6 +541,23 @@ def main():
         for sg in plano["segmentos"]:
             if sg["estado"] == "depois":
                 print(f"  {sg['ini']:5.2f}s  depois de {sg['angulo']}")
+        for x in plano["avisos"]:
+            print("AVISO:", x)
+        return
+    if a.estilo == "roleta":
+        from roleta import montar as montar_roleta
+        plano = montar_roleta(estado, a, cfg)
+        salvar(plano, a, estado, trab)
+        estado.setdefault("etapas", {})["plano"] = "feito"
+        gravar_json(trab / "estado.json", estado)
+        e = plano["eventos"]
+        print(f"plano (roleta, {plano['som']}): {plano['angulos'][0]}, {len(plano['trocas'])} trocas, para no depois em "
+              f"{e['corte']:.2f} s e fica {e['fim'] - e['corte']:.1f} s, {e['fim']:.1f} s no total")
+        if plano["musica_inicio"]:
+            ini = plano["musica_inicio"]
+            print(f"  a música começa em {int(ini // 60)}:{ini % 60:04.1f}")
+        print("  últimas trocas:", "  ".join(f"{t:.2f}" for t in plano["trocas"][-8:]))
+        print("  frase:", " / ".join(plano["letreiros"][0]["linhas"]))
         for x in plano["avisos"]:
             print("AVISO:", x)
         return

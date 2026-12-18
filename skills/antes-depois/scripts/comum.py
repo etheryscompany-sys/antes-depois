@@ -16,7 +16,7 @@ FONTE = ASSETS / "Quicksand.ttf"
 # e (03/12) as frases do estilo foco (objeção e resposta) usam uma serifa, como no modelo
 FONTE_PAPEL = {"dose_rosto": ASSETS / "OpenSans.ttf", "frase_foco": ASSETS / "EBGaramond.ttf",
                "dose_ritmo": ASSETS / "OpenSans.ttf", "frase_ritmo": ASSETS / "OpenSans.ttf",
-               "frase_cortina": ASSETS / "EBGaramond.ttf"}  # (03/12) também nas frases do estilo cortina
+               "frase_roleta": ASSETS / "EBGaramond.ttf", "frase_cortina": ASSETS / "EBGaramond.ttf"}  # (03/12) também nas frases do estilo cortina
 MODELO_ROSTO = ASSETS / "face_landmarker.task"
 
 W, H, FPS = 1080, 1920, 30
@@ -43,6 +43,7 @@ FONTES = {
     "rotulo_foco": (600, 36),     # estilo foco: o que foi feito, ao lado da linha pontilhada
     "frase_ritmo": (600, 46),     # estilo ritmo: a objeção no alto (Open Sans, como as doses)
     "dose_ritmo": (600, 44),      # estilo ritmo: só o número da dose
+    "frase_roleta": (650, 96),    # estilo roleta: a frase embaixo do queixo (EB Garamond estreitada, creme com contorno)
     "frase_cortina": (500, 50),   # estilo cortina: as duas frases no peito (EB Garamond)
 }
 

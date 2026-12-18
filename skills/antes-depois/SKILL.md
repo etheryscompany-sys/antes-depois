@@ -1,8 +1,8 @@
 ---
 name: antes-depois
-description: Cria vídeo vertical de antes e depois de harmonização facial (Reels, TikTok) em 9 estilos, com fotos ou vídeos. Use sempre que pedirem antes e depois ou vídeo do resultado de uma paciente.
+description: Cria vídeo vertical de antes e depois de harmonização facial (Reels, TikTok) em 10 estilos, com fotos ou vídeos. Use sempre que pedirem antes e depois ou vídeo do resultado de uma paciente.
 metadata:
-  version: "33"
+  version: "34"
 ---
 
 # Antes e depois
@@ -80,7 +80,7 @@ São quatro informações: as **fotos**, o **estilo**, as **áreas tratadas** e 
 
 Primeiro **"Como você quer o vídeo?"**, junto com o link dos exemplos: https://biblioteca-antes-depois.vercel.app. Depois, **"Qual estilo?"**, só com os estilos da opção tocada:
 
-- **Só o antes e depois:** é o Cortina, não precisa da segunda pergunta.
+- **Só o antes e depois:** Cortina ou Roleta.
 - **Áreas marcadas no rosto:** Rápido ou Contorno.
 - **Com as doses:** Ritmo, Doses ou Mapa.
 - **Com frases:** Foco, Cartão ou Anotações.
@@ -89,6 +89,7 @@ Na segunda pergunta, diga como é cada um, mais ou menos o tempo e quantas regi�
 
 | Estilo | Como é | Tempo | Regiões |
 |---|---|---|---|
+| **Roleta** | as duas fotos trocam bem rápido e vão parando no depois, como uma roleta | 6 s | sem limite (não marca nada) |
 | **Cortina** | o antes desliza para o depois e os dois ficam lado a lado | 12 s | sem limite (não marca nada) |
 | **Ritmo** | uma objeção na tela, a dose de cada área na batida da música e o depois | 12 s | até 6, com a dose |
 | **Rápido** | marcações na batida, sem texto | 10 s | sem limite |
@@ -105,7 +106,7 @@ Quem não sabe escolher: **Contorno** se disser as áreas, **Cortina** se só ma
 
 ### Áreas tratadas (seleção)
 
-Três perguntas de uma vez, uma para cada terço do rosto, cada uma com várias respostas possíveis. No Cortina, pule.
+Três perguntas de uma vez, uma para cada terço do rosto, cada uma com várias respostas possíveis. No Cortina e no Roleta, pule.
 
 | Pergunta | Opções |
 |---|---|
@@ -144,13 +145,13 @@ Se as fotos não servirem ou ainda forem ser feitas, veja `references/como-grava
 
 ## 3. Música (opcional)
 
-`musica <caso>` acha as batidas e o momento alto da faixa, para o depois aparecer nele. Sem música, pule esta etapa: o vídeo sai num ritmo padrão e a pessoa põe a música no Instagram. **O Ritmo é feito em cima da música:** nele, peça a faixa antes do vídeo (arquivo ou gravação de tela), com 15 s ou mais.
+`musica <caso>` acha as batidas e o momento alto da faixa, para o depois aparecer nele. Sem música, pule esta etapa: o vídeo sai num ritmo padrão e a pessoa põe a música no Instagram. **O Ritmo e o Roleta são feitos em cima da música:** neles, peça a faixa antes do vídeo (arquivo ou gravação de tela). No Ritmo, com 15 s ou mais; no Roleta, o som de uma roleta parando, inteiro.
 
 Se ela quiser sincronia com uma faixa do Instagram, peça uma gravação de tela com a música tocando e use `musica <caso> <arquivo> --app`. O vídeo sai sem som, no tempo da faixa, e no fim você diz em que segundo ela deve começar.
 
 ## 4. Conferência
 
-1. **Leia `references/estilo-<estilo>.md`** (anotacoes, mapa, rapido, contorno, cartao, doses, foco, cortina ou ritmo). Ele diz o que o estilo precisa, o comando do `plano` e o que conferir.
+1. **Leia `references/estilo-<estilo>.md`** (anotacoes, mapa, rapido, contorno, cartao, doses, foco, cortina, ritmo ou roleta). Ele diz o que o estilo precisa, o comando do `plano` e o que conferir.
 2. Rode `plano <caso> --estilo … --areas … --final "@perfil"` (`--final nenhum` se não quiser o @) e depois `previa <caso>`.
 3. **Olhe a prévia** e corrija textos em cima de olhos, nariz, boca, queixo ou das faixas vermelhas, que marcam os botões do Instagram.
 
@@ -161,7 +162,7 @@ A prévia é só para você: não mostre nem peça "ok". Ficou certa, siga diret
 1. Avise que leva uns minutos e rode `video <caso>`.
 2. Olhe a folha de quadros que o comando indica: rosto cortado, texto fora do lugar, antes e depois trocados.
 3. Entregue o arquivo do caminho impresso em `vídeo:`, com uma linha só. No celular, lembre de baixar e salvar na galeria.
-4. **Logo depois do vídeo, pergunte (seleção): "O vídeo está pronto. Quer mudar alguma coisa?"** Opções: *Ficou ótimo*, *Trocar as frases*, *Mudar as áreas* e *Outro estilo*. Mostre só o que existe no estilo: Rápido e Doses não têm frases, Cortina não tem áreas, e em Doses, Mapa e Ritmo a opção é *Mudar áreas ou doses*.
+4. **Logo depois do vídeo, pergunte (seleção): "O vídeo está pronto. Quer mudar alguma coisa?"** Opções: *Ficou ótimo*, *Trocar as frases*, *Mudar as áreas* e *Outro estilo*. Mostre só o que existe no estilo: Rápido e Doses não têm frases, Cortina e Roleta não têm áreas, e em Doses, Mapa e Ritmo a opção é *Mudar áreas ou doses*.
 
 ## 6. Ajustes
 

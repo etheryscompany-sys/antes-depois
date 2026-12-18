@@ -1,6 +1,6 @@
 # Antes e Depois
 
-Skill para o Claude que monta vídeos verticais de antes e depois de harmonização facial, em 9 estilos, a partir das suas fotos ou vídeos.
+Skill para o Claude que monta vídeos verticais de antes e depois de harmonização facial, em 10 estilos, a partir das suas fotos ou vídeos.
 
 ## Instalar
 

@@ -21,7 +21,7 @@ def main():
     ap.add_argument("--textos", choices=["efeito", "procedimento"])
     ap.add_argument("--musica", help='arquivo de música padrão, "app" (música escolhida no Instagram) ou "nenhuma"')
     ap.add_argument("--abertura")
-    ap.add_argument("--estilo", choices=["anotacoes", "mapa", "rapido", "contorno", "cartao", "doses", "foco", "cortina", "ritmo"], help="estilo padrão dos vídeos")
+    ap.add_argument("--estilo", choices=["anotacoes", "mapa", "rapido", "contorno", "cartao", "doses", "foco", "cortina", "ritmo", "roleta"], help="estilo padrão dos vídeos")
     a = ap.parse_args()
     cfg = ler_config()
     if a.final is not None:

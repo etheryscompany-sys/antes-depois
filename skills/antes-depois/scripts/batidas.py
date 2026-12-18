@@ -76,7 +76,52 @@ def analisar(x):
         "pontos_altos": altos,      # [[s, nota], ...] do melhor para o pior: onde a música vira
         "toques": toques(x),        # [[s, força], ...] toda pancada que se ouve, com tempo fino (estilo ritmo)
         "energia": energia,         # energia sentida a cada 0,1 s (para desenhar a onda)
+        "freio": freio(x),          # [s, ...] os estalos de uma roleta parando, se for esse o som (estilo roleta)
     }
+
+
+def freio(x):
+    """Os estalos de um som que desacelera, como uma roleta parando: a cadeia de pancadas agudas em que cada intervalo
+    é igual ou um pouco maior que o anterior. Devolve [] quando o som não é isso (música comum, fala)."""
+    x = x[:SR * 60]
+    hop, win = 55, 256  # passo de 2,5 ms
+    if len(x) < win * 20:
+        return []
+    jan = np.hanning(win).astype(np.float32)
+    agudos = np.fft.rfftfreq(win, 1 / SR) >= 4000
+    L = np.log(1e-3 + np.array([np.abs(np.fft.rfft(x[i:i + win] * jan))[agudos] for i in range(0, len(x) - win, hop)]))
+    f = np.r_[0, 0, np.maximum(L[4:] - L[:-4], 0).mean(1), 0, 0]
+    lim = 0.1 * np.percentile(f, 99)
+    picos = [i for i in range(8, len(f) - 8) if f[i] >= lim and f[i] == f[i - 8:i + 9].max()]
+    T, F = [(i * hop + win / 2) / SR for i in picos], [float(f[i]) for i in picos]
+    nota, volta = {}, {}  # o melhor caminho que termina em cada par de pancadas
+    for j in range(len(T)):
+        for i in range(j - 1, -1, -1):
+            d = T[j] - T[i]
+            if d > 0.9:
+                break
+            if d < 0.035:
+                continue
+            nota[i, j], volta[i, j] = F[i] + F[j], None
+            for h in range(i - 1, -1, -1):
+                e = T[i] - T[h]
+                if e > d * 1.1 + 0.006:
+                    break
+                if e >= d / 1.3 - 0.006 and (h, i) in nota and nota[h, i] + F[j] > nota[i, j]:
+                    nota[i, j], volta[i, j] = nota[h, i] + F[j], h
+    if not nota:
+        return []
+    i, j = max(nota, key=nota.get)
+    cadeia = [j, i]
+    while volta[i, j] is not None:
+        i, j = volta[i, j], i
+        cadeia.append(i)
+    t = np.array([T[k] for k in cadeia[::-1]])
+    if len(t) < 12:
+        return []
+    d = np.diff(t)
+    cresce, sobe = d[-3:].mean() / d[:3].mean(), (d[1:] / d[:-1] >= 0.95).mean()
+    return [round(float(v), 3) for v in t] if cresce >= 3 and sobe >= 0.9 else []
 
 
 def toques(x):
